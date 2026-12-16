@@ -1,0 +1,2214 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b111a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="سر الفلاح" />
+  <meta name="description" content="حاسبة هندسة التسميد الهوائي المتكاملة (19 معادلة هندسية معتمدة وفق USDA NEH Part 637 Chapter 2) — مشروع سر الفلاح | البصمة الزراعية. تعمل 100% بدون إنترنت." />
+  <title>سر الفلاح — حاسبة هندسة التسميد الهوائي المتكاملة (NEH 637)</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+  <style>
+    :root {
+      --bg-canvas: #0b111a;
+      --bg-surface: #111927;
+      --bg-surface-elevated: #162133;
+      --bg-input: #0a0f18;
+      --border-subtle: #1e293b;
+      --border-strong: #334155;
+      --text-primary: #f1f5f9;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+
+      --emerald: #10b981;
+      --emerald-dim: rgba(16, 185, 129, 0.14);
+      --emerald-border: rgba(16, 185, 129, 0.42);
+
+      --cyan: #06b6d4;
+      --cyan-dim: rgba(6, 182, 212, 0.14);
+      --cyan-border: rgba(6, 182, 212, 0.42);
+
+      --amber: #f59e0b;
+      --amber-dim: rgba(245, 158, 11, 0.14);
+      --amber-border: rgba(245, 158, 11, 0.42);
+
+      --rose: #f43f5e;
+      --rose-dim: rgba(244, 63, 94, 0.14);
+      --rose-border: rgba(244, 63, 94, 0.42);
+
+      --font-sans: system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      --radius-lg: 14px;
+      --radius-md: 10px;
+      --radius-sm: 7px;
+      --nav-height: 66px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html { font-size: 16px; scroll-behavior: smooth; }
+
+    body {
+      font-family: var(--font-sans);
+      background-color: var(--bg-canvas);
+      background-image:
+        linear-gradient(to right, rgba(30, 41, 59, 0.34) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(30, 41, 59, 0.34) 1px, transparent 1px);
+      background-size: 26px 26px;
+      color: var(--text-primary);
+      line-height: 1.55;
+      min-height: 100vh;
+      overflow-x: hidden;
+      padding-bottom: calc(var(--nav-height) + env(safe-area-inset-bottom, 0px) + 16px);
+    }
+
+    .ltr { direction: ltr; unicode-bidi: isolate; font-family: var(--font-mono); display: inline-block; }
+
+    /* Splash Screen */
+    .splash-screen {
+      position: fixed; inset: 0; z-index: 9999;
+      background: radial-gradient(circle at 50% 35%, #162133 0%, #0b111a 72%);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 0.9rem; padding: 2rem; text-align: center;
+      transition: opacity 0.38s ease, visibility 0.38s ease;
+    }
+    .splash-screen.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+    .splash-logo {
+      width: 84px; height: 84px; border-radius: 22px;
+      background: linear-gradient(145deg, rgba(16, 185, 129, 0.2), rgba(6, 182, 212, 0.16));
+      border: 2px solid var(--emerald-border);
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 0 36px rgba(16, 185, 129, 0.24);
+    }
+    .splash-title { font-size: 1.32rem; font-weight: 800; color: var(--text-primary); }
+    .splash-sub { font-size: 0.88rem; color: var(--emerald); font-weight: 700; }
+    .splash-tag {
+      font-size: 0.75rem; color: var(--text-secondary);
+      border: 1px solid var(--border-subtle); background: rgba(17, 25, 39, 0.82);
+      padding: 0.28rem 0.75rem; border-radius: 999px;
+    }
+
+    /* Sticky Top Bar & Mini-HUD */
+    .sticky-shell {
+      position: sticky; top: 0; z-index: 60;
+      background: rgba(11, 17, 26, 0.94);
+      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+    .top-bar {
+      max-width: 1200px; margin: 0 auto;
+      padding: calc(0.55rem + env(safe-area-inset-top, 0px)) 0.85rem 0.5rem;
+      display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
+    }
+    .brand-compact { display: flex; align-items: center; gap: 0.55rem; min-width: 0; }
+    .brand-icon {
+      width: 36px; height: 36px; border-radius: 10px;
+      background: linear-gradient(135deg, var(--emerald-dim), var(--cyan-dim));
+      border: 1px solid var(--emerald-border);
+      display: flex; align-items: center; justify-content: center; color: var(--emerald); flex-shrink: 0;
+    }
+    .brand-text { min-width: 0; }
+    .brand-text h1 {
+      font-size: 0.94rem; font-weight: 800; color: var(--text-primary);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .brand-text .sub {
+      font-size: 0.7rem; color: var(--emerald); font-weight: 600;
+      display: flex; align-items: center; gap: 0.35rem; white-space: nowrap;
+    }
+    .offline-pill {
+      display: inline-flex; align-items: center; gap: 0.28rem; font-size: 0.65rem;
+      color: var(--cyan); background: var(--cyan-dim); border: 1px solid var(--cyan-border);
+      padding: 0.06rem 0.45rem; border-radius: 999px; transition: all 0.2s ease;
+    }
+    .offline-pill.is-offline { color: var(--amber); background: var(--amber-dim); border-color: var(--amber-border); }
+    .offline-pill .conn-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--emerald); }
+    .offline-pill.is-offline .conn-dot { background: var(--amber); }
+
+    .top-actions { display: flex; align-items: center; gap: 0.35rem; flex-shrink: 0; }
+    .icon-btn {
+      position: relative; height: 36px; min-width: 36px; padding: 0 0.55rem;
+      border-radius: 9px; border: 1px solid var(--border-subtle);
+      background: var(--bg-surface-elevated); color: var(--text-primary);
+      display: inline-flex; align-items: center; justify-content: center; gap: 0.3rem;
+      font-family: var(--font-sans); font-size: 0.75rem; font-weight: 700; cursor: pointer;
+      transition: border-color 0.16s ease, background 0.16s ease;
+    }
+    .icon-btn:hover, .icon-btn:active { border-color: var(--cyan); background: #1c2a40; }
+    .icon-btn.emerald { border-color: var(--emerald-border); background: var(--emerald-dim); color: var(--emerald); }
+    .icon-btn.cyan { border-color: var(--cyan-border); background: var(--cyan-dim); color: var(--cyan); }
+    .icon-btn.amber { border-color: var(--amber-border); background: var(--amber-dim); color: var(--amber); }
+    .icon-btn .btn-lbl { display: none; }
+    @media (min-width: 720px) { .icon-btn .btn-lbl { display: inline; } }
+    .count-dot {
+      position: absolute; top: -5px; left: -5px; min-width: 17px; height: 17px; padding: 0 4px;
+      border-radius: 999px; background: var(--emerald); color: #04130e;
+      font-family: var(--font-mono); font-size: 0.65rem; font-weight: 800;
+      display: flex; align-items: center; justify-content: center;
+    }
+
+    .mini-hud {
+      max-width: 1200px; margin: 0 auto; padding: 0.42rem 0.75rem 0.52rem;
+      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.4rem;
+      border-top: 1px solid rgba(30, 41, 59, 0.75);
+    }
+    .hud-pill {
+      background: var(--bg-surface); border: 1px solid var(--border-subtle);
+      border-radius: 9px; padding: 0.34rem 0.45rem; display: flex; flex-direction: column; gap: 0.15rem; min-width: 0;
+    }
+    .hud-top { display: flex; align-items: center; justify-content: space-between; gap: 0.2rem; }
+    .hud-lbl { font-size: 0.67rem; color: var(--text-secondary); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .status-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; background: var(--emerald); box-shadow: 0 0 7px var(--emerald); }
+    .status-dot.amber { background: var(--amber); box-shadow: 0 0 7px var(--amber); }
+    .status-dot.rose { background: var(--rose); box-shadow: 0 0 7px var(--rose); }
+    .status-dot.cyan { background: var(--cyan); box-shadow: 0 0 7px var(--cyan); }
+    .hud-val {
+      font-family: var(--font-mono); font-size: 0.86rem; font-weight: 800; color: var(--text-primary);
+      direction: ltr; unicode-bidi: isolate; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .hud-bar { height: 4px; background: var(--bg-input); border-radius: 999px; overflow: hidden; }
+    .hud-bar-fill { height: 100%; border-radius: 999px; background: var(--emerald); transition: width 0.25s ease, background-color 0.25s ease; }
+
+    /* Main Content & Install Banner */
+    .main-container { max-width: 1200px; margin: 0.85rem auto 0; padding: 0 0.75rem; }
+    .install-banner {
+      display: none; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.6rem;
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.14), rgba(6, 182, 212, 0.12));
+      border: 1px solid var(--emerald-border); border-radius: var(--radius-md);
+      padding: 0.6rem 0.85rem; margin-bottom: 0.85rem; font-size: 0.78rem;
+    }
+    .install-banner.show { display: flex; }
+    .quick-toolbar { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-bottom: 0.9rem; }
+
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem;
+      padding: 0.52rem 0.82rem; min-height: 40px; border-radius: var(--radius-md);
+      font-family: var(--font-sans); font-size: 0.8rem; font-weight: 700; cursor: pointer;
+      border: 1px solid var(--border-subtle); background: var(--bg-surface-elevated); color: var(--text-primary);
+      transition: all 0.16s ease;
+    }
+    .btn:hover { border-color: var(--cyan); background: #1c2a40; }
+    .btn-emerald { background: var(--emerald-dim); border-color: var(--emerald-border); color: var(--emerald); }
+    .btn-emerald:hover { background: rgba(16, 185, 129, 0.24); }
+    .btn-cyan { background: var(--cyan-dim); border-color: var(--cyan-border); color: var(--cyan); }
+    .btn-cyan:hover { background: rgba(6, 182, 212, 0.24); }
+    .btn-amber { background: var(--amber-dim); border-color: var(--amber-border); color: var(--amber); }
+    .btn-rose { background: var(--rose-dim); border-color: var(--rose-border); color: var(--rose); }
+    .btn-sm { min-height: 34px; padding: 0.34rem 0.65rem; font-size: 0.76rem; border-radius: var(--radius-sm); }
+    .btn-full { width: 100%; }
+
+    .badge {
+      display: inline-flex; align-items: center; gap: 0.28rem; padding: 0.18rem 0.55rem;
+      border-radius: 999px; font-size: 0.72rem; font-weight: 700; border: 1px solid transparent; white-space: nowrap;
+    }
+    .badge-cyan { background: var(--cyan-dim); color: var(--cyan); border-color: var(--cyan-border); }
+    .badge-emerald { background: var(--emerald-dim); color: var(--emerald); border-color: var(--emerald-border); }
+    .badge-amber { background: var(--amber-dim); color: var(--amber); border-color: var(--amber-border); }
+    .badge-rose { background: var(--rose-dim); color: var(--rose); border-color: var(--rose-border); }
+
+    .module-panel { display: none; animation: fadeUp 0.2s ease-out; }
+    .module-panel.active { display: block; }
+    @keyframes fadeUp { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+    .section-banner {
+      background: var(--bg-surface); border: 1px solid var(--border-subtle); border-right: 4px solid var(--cyan);
+      border-radius: var(--radius-lg); padding: 0.9rem 1rem; margin-bottom: 1rem;
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.65rem;
+    }
+    .section-banner h2 { font-size: 1rem; font-weight: 800; color: var(--text-primary); margin-bottom: 0.18rem; }
+    .section-banner p { font-size: 0.8rem; color: var(--text-secondary); }
+
+    .grid-2, .grid-equal { display: grid; grid-template-columns: 1fr; gap: 1rem; align-items: start; }
+    @media (min-width: 960px) {
+      .grid-2 { grid-template-columns: 1.08fr 0.92fr; }
+      .grid-equal { grid-template-columns: repeat(2, 1fr); }
+    }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0.65rem; }
+
+    .card {
+      background: var(--bg-surface); border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg); padding: 1rem; box-shadow: 0 10px 24px -12px rgba(0, 0, 0, 0.55);
+    }
+    .card-header {
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+      gap: 0.5rem; padding-bottom: 0.7rem; margin-bottom: 0.85rem; border-bottom: 1px solid var(--border-subtle);
+    }
+    .card-title { font-size: 0.94rem; font-weight: 800; color: var(--text-primary); }
+
+    /* Feedstock Touch Cards */
+    .feedstock-stack { display: flex; flex-direction: column; gap: 0.75rem; }
+    .fs-card { background: var(--bg-surface-elevated); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); overflow: hidden; }
+    .fs-card.mat-a { border-right: 3px solid var(--emerald); }
+    .fs-card.mat-b { border-right: 3px solid var(--cyan); }
+    .fs-card.mat-c { border-right: 3px solid var(--amber); }
+    .fs-card-head { padding: 0.75rem 0.85rem; display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+    .fs-title-wrap { display: flex; align-items: center; gap: 0.55rem; min-width: 0; }
+    .fs-letter {
+      width: 30px; height: 30px; border-radius: 8px; font-family: var(--font-mono); font-weight: 800; font-size: 0.88rem;
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .mat-a .fs-letter { background: var(--emerald-dim); color: var(--emerald); border: 1px solid var(--emerald-border); }
+    .mat-b .fs-letter { background: var(--cyan-dim); color: var(--cyan); border: 1px solid var(--cyan-border); }
+    .mat-c .fs-letter { background: var(--amber-dim); color: var(--amber); border: 1px solid var(--amber-border); }
+    .fs-meta h4 { font-size: 0.86rem; font-weight: 800; color: var(--text-primary); }
+    .fs-meta span { font-size: 0.72rem; color: var(--text-secondary); }
+    .fs-body { padding: 0 0.85rem 0.85rem; display: flex; flex-direction: column; gap: 0.65rem; }
+
+    .weight-stepper { display: grid; grid-template-columns: 44px 44px 1fr 44px 44px; gap: 0.35rem; align-items: center; }
+    .step-btn {
+      height: 44px; border-radius: 8px; border: 1px solid var(--border-strong); background: var(--bg-input);
+      color: var(--text-primary); font-family: var(--font-mono); font-size: 0.82rem; font-weight: 800;
+      direction: ltr; unicode-bidi: isolate; cursor: pointer; display: flex; align-items: center; justify-content: center; user-select: none;
+    }
+    .step-btn:active { background: var(--cyan-dim); border-color: var(--cyan); color: var(--cyan); }
+    .weight-input-lg {
+      height: 44px !important; text-align: center !important; font-size: 1.05rem !important; font-weight: 800 !important;
+      color: var(--emerald) !important; direction: ltr; unicode-bidi: isolate;
+    }
+    .fs-expand-btn {
+      width: 100%; background: rgba(11, 17, 26, 0.55); border: 1px solid var(--border-subtle); border-radius: 8px;
+      padding: 0.45rem 0.7rem; color: var(--text-secondary); font-family: var(--font-sans); font-size: 0.76rem; font-weight: 700;
+      display: flex; align-items: center; justify-content: space-between; cursor: pointer;
+    }
+    .fs-props-drawer { display: none; grid-template-columns: repeat(2, 1fr); gap: 0.6rem; padding-top: 0.25rem; }
+    .fs-props-drawer.open { display: grid; }
+
+    /* Form Controls, Equations & Alerts */
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 0.7rem; }
+    .field { display: flex; flex-direction: column; gap: 0.28rem; }
+    .field label { font-size: 0.76rem; font-weight: 700; color: var(--text-secondary); display: flex; justify-content: space-between; align-items: center; gap: 0.25rem; }
+    .field label .unit { font-family: var(--font-mono); font-size: 0.7rem; color: var(--cyan); direction: ltr; unicode-bidi: isolate; }
+
+    input[type="number"], input[type="text"], select {
+      width: 100%; min-height: 42px; background: var(--bg-input); border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm); padding: 0.5rem 0.65rem; color: var(--text-primary);
+      font-family: var(--font-mono); font-size: 0.92rem; direction: ltr; text-align: right;
+    }
+    input[type="text"], select { font-family: var(--font-sans); direction: rtl; }
+    input:focus, select:focus { outline: none; border-color: var(--cyan); box-shadow: 0 0 0 2px rgba(6, 182, 212, 0.2); }
+    input[readonly] { background: rgba(16, 185, 129, 0.07); border-color: var(--emerald-border); color: var(--emerald); }
+
+    .eq-box { background: var(--bg-surface-elevated); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 0.8rem 0.9rem; margin-bottom: 0.7rem; }
+    .eq-box.highlight-emerald { border-color: var(--emerald-border); background: linear-gradient(135deg, var(--bg-surface-elevated), rgba(16, 185, 129, 0.08)); }
+    .eq-box.highlight-amber { border-color: var(--amber-border); background: linear-gradient(135deg, var(--bg-surface-elevated), rgba(245, 158, 11, 0.09)); }
+    .eq-box.highlight-rose { border-color: var(--rose-border); background: linear-gradient(135deg, var(--bg-surface-elevated), rgba(244, 63, 94, 0.09)); }
+    .eq-header { display: flex; justify-content: space-between; align-items: center; gap: 0.45rem; margin-bottom: 0.35rem; flex-wrap: wrap; }
+    .eq-id {
+      font-family: var(--font-mono); font-size: 0.72rem; font-weight: 800; color: var(--cyan);
+      background: var(--cyan-dim); padding: 0.12rem 0.45rem; border-radius: 5px; border: 1px solid var(--cyan-border);
+      direction: ltr; unicode-bidi: isolate;
+    }
+    .eq-name { font-size: 0.84rem; font-weight: 700; color: var(--text-primary); }
+    .eq-formula {
+      font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-secondary); background: var(--bg-input);
+      padding: 0.38rem 0.6rem; border-radius: 6px; border: 1px solid rgba(30, 41, 59, 0.85);
+      margin: 0.4rem 0; direction: ltr; unicode-bidi: isolate; text-align: left; overflow-x: auto;
+    }
+    .eq-result-row { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.45rem; margin-top: 0.35rem; }
+    .eq-value { font-family: var(--font-mono); font-size: 1.04rem; font-weight: 800; color: var(--emerald); direction: ltr; unicode-bidi: isolate; }
+
+    .smart-alert { margin-top: 0.45rem; padding: 0.5rem 0.65rem; border-radius: 7px; font-size: 0.76rem; line-height: 1.5; display: none; }
+    .smart-alert.show { display: block; }
+    .smart-alert.info { background: var(--cyan-dim); border: 1px solid var(--cyan-border); color: #cffafe; }
+    .smart-alert.warn { background: var(--amber-dim); border: 1px solid var(--amber-border); color: #fef3c7; }
+    .smart-alert.danger { background: var(--rose-dim); border: 1px solid var(--rose-border); color: #ffe4e6; }
+
+    .kpi-card { background: var(--bg-surface-elevated); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 0.75rem; display: flex; flex-direction: column; gap: 0.25rem; }
+    .kpi-label { font-size: 0.76rem; color: var(--text-secondary); font-weight: 700; }
+    .kpi-val { font-family: var(--font-mono); font-size: 1.15rem; font-weight: 800; color: var(--text-primary); direction: ltr; unicode-bidi: isolate; text-align: right; }
+
+    .gauge-track { width: 100%; height: 8px; background: var(--bg-input); border-radius: 999px; overflow: hidden; margin-top: 0.3rem; }
+    .gauge-fill { height: 100%; border-radius: 999px; transition: width 0.25s ease, background-color 0.25s ease; }
+
+    .helper-strip {
+      background: rgba(6, 182, 212, 0.06); border: 1px dashed var(--cyan-border); border-radius: var(--radius-md);
+      padding: 0.7rem 0.8rem; margin-top: 0.8rem; display: flex; flex-direction: column; gap: 0.55rem;
+    }
+
+    .bar-row { margin-bottom: 0.65rem; }
+    .bar-meta { display: flex; justify-content: space-between; font-size: 0.8rem; margin-bottom: 0.22rem; gap: 0.5rem; }
+    .bar-bg { height: 12px; background: var(--bg-input); border-radius: 6px; overflow: hidden; border: 1px solid var(--border-subtle); }
+    .bar-fill { height: 100%; border-radius: 5px; transition: width 0.3s ease; }
+
+    .blueprint-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0.65rem; margin-top: 0.85rem; }
+    .blueprint-box { background: #080d14; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 0.65rem; }
+    .blueprint-box svg { width: 100%; height: auto; display: block; }
+
+    .table-wrap { overflow-x: auto; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); }
+    table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+    th, td { padding: 0.55rem 0.6rem; text-align: right; border-bottom: 1px solid var(--border-subtle); }
+    th { background: var(--bg-surface-elevated); color: var(--text-secondary); font-weight: 700; font-size: 0.74rem; white-space: nowrap; }
+
+    /* Bottom Navigation */
+    .bottom-nav {
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 80;
+      background: rgba(11, 17, 26, 0.96); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      border-top: 1px solid var(--border-subtle);
+      padding: 0.35rem 0.35rem calc(0.35rem + env(safe-area-inset-bottom, 0px));
+      display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.2rem;
+    }
+    .bnav-btn {
+      background: transparent; border: none; border-radius: 10px; padding: 0.35rem 0.2rem;
+      color: var(--text-muted); font-family: var(--font-sans); font-size: 0.68rem; font-weight: 700;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.2rem; cursor: pointer;
+    }
+    .bnav-btn svg { width: 21px; height: 21px; stroke-width: 2; }
+    .bnav-btn.active { color: var(--cyan); background: rgba(6, 182, 212, 0.12); }
+    .bnav-btn.active svg { color: var(--emerald); }
+
+    /* Modals & Toast */
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 200; background: rgba(3, 7, 14, 0.78); backdrop-filter: blur(6px);
+      display: none; align-items: flex-end; justify-content: center; padding: 0.75rem;
+    }
+    @media (min-width: 640px) { .modal-backdrop { align-items: center; } }
+    .modal-backdrop.open { display: flex; }
+    .modal-sheet {
+      width: 100%; max-width: 580px; max-height: 88vh; overflow-y: auto;
+      background: var(--bg-surface); border: 1px solid var(--border-strong); border-radius: 18px;
+      padding: 1.1rem; box-shadow: 0 24px 50px rgba(0, 0, 0, 0.75); animation: fadeUp 0.2s ease-out;
+    }
+    .modal-head { display: flex; align-items: center; justify-content: space-between; padding-bottom: 0.7rem; margin-bottom: 0.85rem; border-bottom: 1px solid var(--border-subtle); }
+    .modal-head h3 { font-size: 1rem; font-weight: 800; }
+    .close-btn { width: 34px; height: 34px; border-radius: 8px; border: 1px solid var(--border-subtle); background: var(--bg-surface-elevated); color: var(--text-primary); font-size: 1.1rem; cursor: pointer; }
+    .recipe-item { background: var(--bg-surface-elevated); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 0.75rem; margin-bottom: 0.6rem; display: flex; flex-direction: column; gap: 0.5rem; }
+    .book-card { background: linear-gradient(145deg, #162133, rgba(16, 185, 129, 0.14)); border: 1px solid var(--emerald-border); border-radius: var(--radius-lg); padding: 1rem; margin-top: 0.9rem; }
+
+    .toast {
+      position: fixed; bottom: calc(var(--nav-height) + env(safe-area-inset-bottom, 0px) + 12px); left: 50%;
+      transform: translate(-50%, 16px); background: var(--bg-surface-elevated); border: 1px solid var(--emerald);
+      color: var(--text-primary); padding: 0.65rem 1rem; border-radius: var(--radius-md);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.65); font-size: 0.8rem; font-weight: 700;
+      z-index: 300; opacity: 0; pointer-events: none; max-width: 92vw; text-align: center; transition: all 0.25s ease;
+    }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+    /* Clean A4 Print Layout */
+    .print-header { display: none; }
+    .print-summary-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 10px; }
+    .print-summary-box { border: 1px solid #94a3b8; border-radius: 6px; padding: 7px 9px; background: #f8fafc; font-size: 11px; line-height: 1.55; color: #0f172a; }
+    .print-summary-box h4 { font-size: 11.5px; font-weight: 800; color: #065f46; border-bottom: 1px solid #cbd5e1; padding-bottom: 3px; margin-bottom: 4px; }
+
+    @media print {
+      @page { size: A4; margin: 11mm; }
+      body { background: #ffffff !important; color: #0f172a !important; padding-bottom: 0 !important; }
+      .splash-screen, .sticky-shell, .bottom-nav, .quick-toolbar, .install-banner, .modal-backdrop, .toast, .btn, .step-btn, .fs-expand-btn { display: none !important; }
+      .print-header { display: block !important; border-bottom: 2px solid #0f172a; padding-bottom: 10px; margin-bottom: 12px; }
+      .module-panel { display: none !important; }
+      #summary.module-panel { display: block !important; }
+      .card, .section-banner, .kpi-card { background: #ffffff !important; color: #0f172a !important; border: 1px solid #cbd5e1 !important; box-shadow: none !important; }
+      table { font-size: 10px !important; }
+      th, td { padding: 4px 5px !important; }
+      th { background: #f1f5f9 !important; color: #0f172a !important; }
+      td { color: #0f172a !important; border-color: #cbd5e1 !important; }
+      .badge, .eq-id { border: 1px solid #64748b !important; color: #0f172a !important; background: #f8fafc !important; font-size: 9.5px !important; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Splash Screen -->
+  <div class="splash-screen" id="splashScreen" role="presentation">
+    <div class="splash-logo">
+      <svg width="52" height="52" viewBox="0 0 128 128" fill="none">
+        <g stroke-linecap="round">
+          <path d="M32 76 C32 50 48 34 66 34 C82 34 94 45 96 62" stroke="#10b981" stroke-width="5.5" />
+          <path d="M42 86 C40 60 50 45 66 45 C78 45 86 54 86 70 C86 82 82 92 75 99" stroke="#34d399" stroke-width="5.5" />
+          <path d="M52 94 C50 74 54 56 66 56 C73 56 76 62 76 74 C76 84 72 93 64 100" stroke="#10b981" stroke-width="5.5" />
+          <path d="M63 94 C63 82 64 70 66 67" stroke="#06b6d4" stroke-width="5.5" />
+        </g>
+        <path d="M78 46 C78 28 94 18 108 18 C108 34 98 48 80 49 Z" fill="#10b981" stroke="#0b111a" stroke-width="2.5" />
+        <path d="M80 47 C89 37 97 29 105 21" stroke="#0b111a" stroke-width="2.5" stroke-linecap="round" />
+      </svg>
+    </div>
+    <div class="splash-title">حاسبة هندسة التسميد الهوائي المتكاملة</div>
+    <div class="splash-sub">مشروع سر الفلاح — البصمة الزراعية</div>
+    <div class="splash-tag"><span class="ltr">USDA NRCS NEH Part 637 (Ch. 2)</span> • 19 معادلة هندسية • يعمل بدون إنترنت</div>
+  </div>
+
+  <!-- Print-Only A4 Report Header -->
+  <div class="print-header">
+    <h1 style="font-size:17px; margin-bottom:4px;">التقرير الهندسي الكامل لتصميم منظومة التسميد الهوائي — سر الفلاح | البصمة الزراعية</h1>
+    <p style="font-size:11.5px; color:#334155;">المرجع العلمي: <span class="ltr">USDA NRCS NEH Part 637 Chapter 2</span> وكتاب «هندسة الذهب الأسود» | تاريخ الطباعة: <span id="printDate" class="ltr"></span></p>
+    <div class="print-summary-grid" id="printSummaryGrid"></div>
+  </div>
+
+  <!-- Sticky Top App Bar + Mini-HUD -->
+  <header class="sticky-shell">
+    <div class="top-bar">
+      <div class="brand-compact">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 128 128" fill="none">
+            <g stroke-linecap="round">
+              <path d="M32 76 C32 50 48 34 66 34 C82 34 94 45 96 62" stroke="#10b981" stroke-width="6.5" />
+              <path d="M44 86 C42 62 51 47 66 47 C77 47 84 56 84 71 C84 82 80 91 74 98" stroke="#34d399" stroke-width="6.5" />
+              <path d="M55 93 C53 75 56 60 66 60 C72 60 74 65 74 75" stroke="#06b6d4" stroke-width="6.5" />
+            </g>
+            <path d="M78 46 C78 28 94 18 108 18 C108 34 98 48 80 49 Z" fill="#10b981" />
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>سر الفلاح — هندسة الكومبوست</h1>
+          <div class="sub">
+            <span>البصمة الزراعية</span>
+            <span class="offline-pill" id="connPill"><span class="conn-dot"></span><span id="connText">جاهز بدون إنترنت</span></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <button type="button" class="icon-btn cyan" id="btnInstallApp" style="display:none;" title="تثبيت التطبيق على الهاتف">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span class="btn-lbl">تثبيت التطبيق</span>
+        </button>
+        <button type="button" class="icon-btn" id="btnOpenRecipes" title="الوصفات المحفوظة">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+          <span class="btn-lbl">الوصفات</span>
+          <span class="count-dot" id="savedCountBadge">0</span>
+        </button>
+        <button type="button" class="icon-btn emerald" id="btnShareWhatsApp" title="مشاركة عبر واتساب">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+          <span class="btn-lbl">واتساب</span>
+        </button>
+        <button type="button" class="icon-btn amber" id="btnOpenGuide" title="الدليل الهندسي وكتاب هندسة الذهب الأسود">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+          <span class="btn-lbl">الدليل الهندسي</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="mini-hud" aria-label="مؤشرات الأداء الفورية للخلطة">
+      <div class="hud-pill">
+        <div class="hud-top"><span class="hud-lbl">الرطوبة <span class="ltr">M</span></span><span class="status-dot" id="hudDotM"></span></div>
+        <div class="hud-val" id="hudValM">60.0%</div>
+        <div class="hud-bar"><div class="hud-bar-fill" id="hudBarM" style="width:60%;"></div></div>
+      </div>
+      <div class="hud-pill">
+        <div class="hud-top"><span class="hud-lbl">نسبة <span class="ltr">C:N</span></span><span class="status-dot" id="hudDotCN"></span></div>
+        <div class="hud-val" id="hudValCN">34.4:1</div>
+        <div class="hud-bar"><div class="hud-bar-fill" id="hudBarCN" style="width:57%;"></div></div>
+      </div>
+      <div class="hud-pill">
+        <div class="hud-top"><span class="hud-lbl">الكثافة <span class="ltr">&rho;</span></span><span class="status-dot" id="hudDotRho"></span></div>
+        <div class="hud-val" id="hudValRho">349.2</div>
+        <div class="hud-bar"><div class="hud-bar-fill" id="hudBarRho" style="width:58%;"></div></div>
+      </div>
+      <div class="hud-pill">
+        <div class="hud-top"><span class="hud-lbl">الحجم <span class="ltr">V</span></span><span class="status-dot cyan"></span></div>
+        <div class="hud-val" id="hudValVol">3.94 m³</div>
+        <div class="hud-bar"><div class="hud-bar-fill" style="width:100%; background:var(--cyan);"></div></div>
+      </div>
+    </div>
+  </header>
+
+  <main class="main-container">
+
+    <!-- Smart PWA Install Strip -->
+    <div class="install-banner" id="installBanner">
+      <div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">
+        <span style="color:var(--emerald); font-weight:800;">تثبيت التطبيق على الهاتف</span>
+        <span style="color:var(--text-secondary);" id="installBannerHint">يعمل داخل المزرعة بدون إنترنت تماماً</span>
+      </div>
+      <div style="display:flex; gap:0.4rem;">
+        <button type="button" class="btn btn-sm btn-emerald" id="btnInstallBannerAction">تثبيت الآن</button>
+        <button type="button" class="btn btn-sm" id="btnDismissInstall">لاحقاً</button>
+      </div>
+    </div>
+
+    <!-- Quick Toolbar -->
+    <div class="quick-toolbar">
+      <button type="button" class="btn btn-sm btn-emerald" id="btnLoadBenchmark">تحميل المثال المرجعي</button>
+      <button type="button" class="btn btn-sm btn-cyan" id="btnQuickSave">حفظ الخلطة الحالية</button>
+      <button type="button" class="btn btn-sm" id="btnToggleSync">
+        <span class="status-dot" id="syncDot" style="width:7px;height:7px;"></span>
+        <span id="syncLabel">الربط التلقائي: مفعّل</span>
+      </button>
+      <button type="button" class="btn btn-sm" id="btnPrintReport">طباعة / تصدير PDF</button>
+    </div>
+
+    <!-- MODULE 1: 637.0202 -->
+    <section id="mod1" class="module-panel active">
+      <div class="section-banner">
+        <div>
+          <h2>المرحلة 1 — تصميم الخلطة (<span class="ltr">Section 637.0202</span>)</h2>
+          <p>موازنة الرطوبة (<span class="ltr">50% – 65%</span>)، نسبة <span class="ltr">C:N</span> (<span class="ltr">25:1 – 40:1</span>)، والكثافة الظاهرية (<span class="ltr">&lt; 600 kg/m³</span>).</p>
+        </div>
+        <span class="badge badge-cyan ltr">637.0202 | Eq (2-1) – (2-6)</span>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title">بطاقات المواد الأولية (13 مادة محلية ومعتمدة)</h3>
+            <label style="display:flex; align-items:center; gap:0.4rem; font-size:0.78rem; color:var(--amber); font-weight:700; cursor:pointer;">
+              <input type="checkbox" id="toggleMatC" style="width:18px; height:18px; accent-color:var(--amber);" />
+              <span>تفعيل مادة ثالثة (C)</span>
+            </label>
+          </div>
+
+          <div class="feedstock-stack">
+            <div class="fs-card mat-a">
+              <div class="fs-card-head">
+                <div class="fs-title-wrap">
+                  <div class="fs-letter">A</div>
+                  <div class="fs-meta">
+                    <h4>المادة الأساسية (مصدر نيتروجيني)</h4>
+                    <span id="metaSummaryA">رطوبة <span class="ltr">78%</span> • <span class="ltr">C:N = 18:1</span></span>
+                  </div>
+                </div>
+                <span class="badge badge-emerald ltr" id="badgeWeightA">1,000 kg</span>
+              </div>
+              <div class="fs-body">
+                <select id="presetA" aria-label="اختيار المادة A"></select>
+                <div class="field">
+                  <label>الوزن الرطب <span class="ltr">W<sub>a</sub></span> <span class="unit">kg</span></label>
+                  <div class="weight-stepper">
+                    <button type="button" class="step-btn" data-target="wa" data-delta="-50">-50</button>
+                    <button type="button" class="step-btn" data-target="wa" data-delta="-10">-10</button>
+                    <input type="number" id="wa" class="weight-input-lg" value="1000" min="0" step="10" />
+                    <button type="button" class="step-btn" data-target="wa" data-delta="10">+10</button>
+                    <button type="button" class="step-btn" data-target="wa" data-delta="50">+50</button>
+                  </div>
+                </div>
+                <button type="button" class="fs-expand-btn" data-drawer="drawerA">
+                  <span>تعديل الخصائص المخبرية (<span class="ltr">M%, %C, %N, &rho;</span>)</span>
+                  <span class="ltr">▼</span>
+                </button>
+                <div class="fs-props-drawer" id="drawerA">
+                  <div class="field"><label>الرطوبة <span class="ltr">M<sub>a</sub></span> <span class="unit">%</span></label><input type="number" id="ma" value="78" min="0" max="99" step="0.5" /></div>
+                  <div class="field"><label>الكربون <span class="ltr">%C<sub>a</sub></span> <span class="unit">جاف</span></label><input type="number" id="ca" value="45" min="0" max="100" step="0.5" /></div>
+                  <div class="field"><label>النيتروجين <span class="ltr">%N<sub>a</sub></span> <span class="unit">جاف</span></label><input type="number" id="na" value="2.5" min="0.01" max="20" step="0.1" /></div>
+                  <div class="field"><label>الكثافة <span class="ltr">&rho;<sub>a</sub></span> <span class="unit">kg/m³</span></label><input type="number" id="rhoa" value="950" min="30" step="10" /></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="fs-card mat-b">
+              <div class="fs-card-head">
+                <div class="fs-title-wrap">
+                  <div class="fs-letter">B</div>
+                  <div class="fs-meta">
+                    <h4>عامل التكتل (مصدر كربوني)</h4>
+                    <span id="metaSummaryB">رطوبة <span class="ltr">12%</span> • <span class="ltr">C:N = 80:1</span></span>
+                  </div>
+                </div>
+                <span class="badge badge-cyan ltr" id="badgeWeightB">375 kg</span>
+              </div>
+              <div class="fs-body">
+                <select id="presetB" aria-label="اختيار المادة B"></select>
+                <div class="field">
+                  <label>الوزن الرطب <span class="ltr">W<sub>b</sub></span> <span class="unit">kg</span></label>
+                  <div class="weight-stepper">
+                    <button type="button" class="step-btn" data-target="wb" data-delta="-50">-50</button>
+                    <button type="button" class="step-btn" data-target="wb" data-delta="-10">-10</button>
+                    <input type="number" id="wb" class="weight-input-lg" value="375" min="0" step="5" />
+                    <button type="button" class="step-btn" data-target="wb" data-delta="10">+10</button>
+                    <button type="button" class="step-btn" data-target="wb" data-delta="50">+50</button>
+                  </div>
+                </div>
+                <button type="button" class="fs-expand-btn" data-drawer="drawerB">
+                  <span>تعديل الخصائص المخبرية (<span class="ltr">M%, %C, %N, &rho;</span>)</span>
+                  <span class="ltr">▼</span>
+                </button>
+                <div class="fs-props-drawer" id="drawerB">
+                  <div class="field"><label>الرطوبة <span class="ltr">M<sub>b</sub></span> <span class="unit">%</span></label><input type="number" id="mb" value="12" min="0" max="99" step="0.5" /></div>
+                  <div class="field"><label>الكربون <span class="ltr">%C<sub>b</sub></span> <span class="unit">جاف</span></label><input type="number" id="cb" value="48" min="0" max="100" step="0.5" /></div>
+                  <div class="field"><label>النيتروجين <span class="ltr">%N<sub>b</sub></span> <span class="unit">جاف</span></label><input type="number" id="nb" value="0.6" min="0.01" max="20" step="0.05" /></div>
+                  <div class="field"><label>الكثافة <span class="ltr">&rho;<sub>b</sub></span> <span class="unit">kg/m³</span></label><input type="number" id="rhob" value="130" min="30" step="10" /></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="fs-card mat-c" id="cardMatC" style="display:none;">
+              <div class="fs-card-head">
+                <div class="fs-title-wrap">
+                  <div class="fs-letter">C</div>
+                  <div class="fs-meta">
+                    <h4>مادة ثالثة اختيارية (مُحسّن إضافي)</h4>
+                    <span id="metaSummaryC">رطوبة <span class="ltr">25%</span> • <span class="ltr">C:N = 125:1</span></span>
+                  </div>
+                </div>
+                <span class="badge badge-amber ltr" id="badgeWeightC">0 kg</span>
+              </div>
+              <div class="fs-body">
+                <select id="presetC" aria-label="اختيار المادة C"></select>
+                <div class="field">
+                  <label>الوزن الرطب <span class="ltr">W<sub>c</sub></span> <span class="unit">kg</span></label>
+                  <div class="weight-stepper">
+                    <button type="button" class="step-btn" data-target="wc" data-delta="-50">-50</button>
+                    <button type="button" class="step-btn" data-target="wc" data-delta="-10">-10</button>
+                    <input type="number" id="wc" class="weight-input-lg" value="0" min="0" step="5" />
+                    <button type="button" class="step-btn" data-target="wc" data-delta="10">+10</button>
+                    <button type="button" class="step-btn" data-target="wc" data-delta="50">+50</button>
+                  </div>
+                </div>
+                <button type="button" class="fs-expand-btn" data-drawer="drawerC">
+                  <span>تعديل الخصائص المخبرية (<span class="ltr">M%, %C, %N, &rho;</span>)</span>
+                  <span class="ltr">▼</span>
+                </button>
+                <div class="fs-props-drawer" id="drawerC">
+                  <div class="field"><label>الرطوبة <span class="ltr">M<sub>c</sub></span> <span class="unit">%</span></label><input type="number" id="mc" value="25" min="0" max="99" step="0.5" /></div>
+                  <div class="field"><label>الكربون <span class="ltr">%C<sub>c</sub></span> <span class="unit">جاف</span></label><input type="number" id="cc" value="50" min="0" max="100" step="0.5" /></div>
+                  <div class="field"><label>النيتروجين <span class="ltr">%N<sub>c</sub></span> <span class="unit">جاف</span></label><input type="number" id="nc" value="0.4" min="0.01" max="20" step="0.05" /></div>
+                  <div class="field"><label>الكثافة <span class="ltr">&rho;<sub>c</sub></span> <span class="unit">kg/m³</span></label><input type="number" id="rhoc" value="220" min="30" step="10" /></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div style="margin-top:1rem; padding-top:0.9rem; border-top:1px solid var(--border-subtle);">
+            <h4 style="font-size:0.84rem; color:var(--cyan); margin-bottom:0.6rem;">أهداف موازنة عامل التكتل <span class="ltr">W<sub>b</sub></span> (للمعادلتين <span class="ltr">2-3</span> و <span class="ltr">2-4</span>)</h4>
+            <div class="form-grid">
+              <div class="field"><label>الرطوبة المستهدفة (<span class="ltr">M<sub>target</sub></span>) <span class="unit">%</span></label><input type="number" id="targetM" value="60" min="20" max="85" step="0.5" /></div>
+              <div class="field"><label>نسبة <span class="ltr">C:N</span> المستهدفة (<span class="ltr">R</span>) <span class="unit">: 1</span></label><input type="number" id="targetCN" value="30" min="15" max="55" step="0.5" /></div>
+            </div>
+          </div>
+
+          <div class="helper-strip">
+            <div style="font-size:0.78rem;">
+              <strong style="color:var(--cyan);">مُحوّل المواد المتطايرة إلى كربون (<span class="ltr">NRCS</span>):</strong>
+              <span class="ltr" style="color:var(--text-secondary);">%C = %VS / 1.8</span>
+            </div>
+            <div style="display:flex; align-items:center; gap:0.45rem; flex-wrap:wrap;">
+              <input type="number" id="vsHelperInput" value="81" min="0" max="100" step="0.5" style="width:82px; min-height:36px;" aria-label="نسبة المواد المتطايرة" />
+              <span class="badge badge-cyan ltr" id="vsHelperOutput">%C = 45.00%</span>
+              <button type="button" class="btn btn-sm" id="btnApplyVsA">تطبيق على A</button>
+              <button type="button" class="btn btn-sm" id="btnApplyVsB">تطبيق على B</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title">النتائج الحسابية لمعادلات الخلطة</h3>
+            <span class="badge badge-emerald ltr">637.0202 | 2-1 → 2-6</span>
+          </div>
+
+          <div class="smart-alert danger" id="alertMixGeneral"></div>
+
+          <div class="eq-box" id="boxEq21">
+            <div class="eq-header"><span class="eq-name">المحتوى الرطوبي للخليط</span><span class="eq-id">Eq (2-1)</span></div>
+            <div class="eq-formula">M = &Sigma;(W<sub>i</sub> &times; M<sub>i</sub>) / &Sigma;W<sub>i</sub></div>
+            <div class="eq-result-row">
+              <span style="font-size:0.76rem; color:var(--text-secondary);" id="eq21Detail">825.0 kg ماء / 1,375 kg كلي</span>
+              <span class="eq-value" id="res21">60.00 % (0.600)</span>
+            </div>
+          </div>
+
+          <div class="eq-box" id="boxEq22">
+            <div class="eq-header"><span class="eq-name">نسبة الكربون إلى النيتروجين (أساس جاف)</span><span class="eq-id">Eq (2-2)</span></div>
+            <div class="eq-formula">C:N = &Sigma;[W<sub>i</sub>(1 - M<sub>i</sub>)%C<sub>i</sub>] / &Sigma;[W<sub>i</sub>(1 - M<sub>i</sub>)%N<sub>i</sub>]</div>
+            <div class="eq-result-row">
+              <span style="font-size:0.76rem; color:var(--text-secondary);" id="eq22Detail">C = 257.40 kg | N = 7.48 kg</span>
+              <span class="eq-value" id="res22">34.41 : 1</span>
+            </div>
+          </div>
+
+          <div class="eq-box highlight-emerald" id="boxEq23">
+            <div class="eq-header"><span class="eq-name">وزن عامل التكتل <span class="ltr">W<sub>b</sub></span> للرطوبة المستهدفة</span><span class="eq-id">Eq (2-3)</span></div>
+            <div class="eq-formula" id="formula23">W<sub>b,M</sub> = W<sub>a</sub> &times; (M<sub>a</sub> - M<sub>target</sub>) / (M<sub>target</sub> - M<sub>b</sub>)</div>
+            <div class="eq-result-row">
+              <button type="button" class="btn btn-sm btn-emerald" id="btnApplyWbM">تطبيق الوزن على B</button>
+              <span class="eq-value" id="res23">375.0 kg</span>
+            </div>
+            <div class="smart-alert info" id="alert23C"></div>
+            <div class="smart-alert warn" id="alert23Err"></div>
+          </div>
+
+          <div class="eq-box highlight-emerald" id="boxEq24">
+            <div class="eq-header"><span class="eq-name">وزن عامل التكتل <span class="ltr">W<sub>b</sub></span> لنسبة <span class="ltr">C:N</span> المستهدفة</span><span class="eq-id">Eq (2-4)</span></div>
+            <div class="eq-formula" id="formula24">W<sub>b,CN</sub> = W<sub>a</sub> &times; [(1 - M<sub>a</sub>)(R&middot;%N<sub>a</sub> - %C<sub>a</sub>)] / [(1 - M<sub>b</sub>)(%C<sub>b</sub> - R&middot;%N<sub>b</sub>)]</div>
+            <div class="eq-result-row">
+              <button type="button" class="btn btn-sm btn-emerald" id="btnApplyWbCN">تطبيق الوزن على B</button>
+              <span class="eq-value" id="res24">250.0 kg</span>
+            </div>
+            <div class="smart-alert info" id="alert24C"></div>
+            <div class="smart-alert warn" id="alert24Err"></div>
+          </div>
+
+          <div class="eq-box" id="boxEq25">
+            <div class="eq-header"><span class="eq-name">الكثافة الظاهرية للخليط</span><span class="eq-id">Eq (2-5)</span></div>
+            <div class="eq-formula">&rho;<sub>mix</sub> = &Sigma;W<sub>i</sub> / &Sigma;(W<sub>i</sub> / &rho;<sub>i</sub>)</div>
+            <div class="eq-result-row">
+              <span style="font-size:0.76rem; color:var(--text-secondary);" id="eq25Sub">المعيار الهندسي: <span class="ltr">&lt; 600 kg/m³</span></span>
+              <span class="eq-value" id="res25">349.23 kg/m³</span>
+            </div>
+          </div>
+
+          <div class="eq-box">
+            <div class="eq-header"><span class="eq-name">الحجم الكلي للخليط</span><span class="eq-id">Eq (2-6)</span></div>
+            <div class="eq-formula">V<sub>mix</sub> = W<sub>total</sub> / &rho;<sub>mix</sub> = &Sigma;(W<sub>i</sub> / &rho;<sub>i</sub>)</div>
+            <div class="eq-result-row">
+              <span style="font-size:0.76rem; color:var(--text-secondary);">الوزن الكلي: <strong class="ltr" id="kpiTotalWeight">1,375 kg</strong></span>
+              <span class="eq-value" id="res26">3.94 m³</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MODULE 2: 637.0210(h) -->
+    <section id="mod2" class="module-panel">
+      <div class="section-banner">
+        <div>
+          <h2>المرحلة 2 — هندسة المصفوفات والمساحات (<span class="ltr">Section 637.0210(h)</span>)</h2>
+          <p>حساب مقاطع المصفوفات (مثلثي، مكافئ، شبه منحرف)، الطول النشط، ومساحتي التسميد والإنضاج.</p>
+        </div>
+        <span class="badge badge-cyan ltr">637.0210(h) | Eq (2-7) – (2-12)</span>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title">أبعاد المصفوفة ومعاملات التشغيل</h3>
+            <div style="display:flex; gap:0.4rem; align-items:center; flex-wrap:wrap;">
+              <button type="button" class="btn btn-sm btn-cyan" id="btnImportVmix">استيراد <span class="ltr">V<sub>mix</sub></span></button>
+              <span class="badge badge-emerald" id="badgeSyncVdaily">مرتبط تلقائياً</span>
+            </div>
+          </div>
+
+          <div class="form-grid">
+            <div class="field"><label>الإنتاج اليومي (<span class="ltr">V<sub>daily</sub></span>) <span class="unit">m³/day</span></label><input type="number" id="vDaily" value="3.94" min="0.01" step="0.01" readonly /></div>
+            <div class="field">
+              <label>شكل مقطع المصفوفة</label>
+              <select id="windrowShape">
+                <option value="parabolic" selected>مكافئ Parabolic (آلة تقليب) — Eq 2-8</option>
+                <option value="triangular">مثلثي Triangular (جرافة) — Eq 2-7</option>
+                <option value="trapezoidal">شبه منحرف Trapezoidal (ASP) — Eq 2-9</option>
+              </select>
+            </div>
+            <div class="field"><label>عرض القاعدة (<span class="ltr">w / w<sub>b</sub></span>) <span class="unit">m</span></label><input type="number" id="wBase" value="3.0" min="0.5" step="0.1" /></div>
+            <div class="field" id="fieldWTop" style="opacity:0.5;"><label>العرض العلوي (<span class="ltr">w<sub>t</sub></span>) <span class="unit">m</span></label><input type="number" id="wTop" value="1.2" min="0.1" step="0.1" /></div>
+            <div class="field"><label>الارتفاع (<span class="ltr">h</span>) <span class="unit">m</span></label><input type="number" id="hWindrow" value="1.5" min="0.3" step="0.1" /></div>
+            <div class="field"><label>ممر الخدمة (<span class="ltr">s</span>) <span class="unit">m</span></label><input type="number" id="sAisle" value="3.0" min="0" step="0.1" /></div>
+            <div class="field"><label>مساحة المناورة والأطراف <span class="unit">%</span></label><input type="number" id="fApron" value="20" min="0" max="100" step="1" /></div>
+            <div class="field"><label>زمن التسميد النشط (<span class="ltr">t<sub>active</sub></span>) <span class="unit">days</span></label><input type="number" id="tActive" value="30" min="1" step="1" /></div>
+            <div class="field"><label>زمن الإنضاج (<span class="ltr">t<sub>curing</sub></span>) <span class="unit">days</span></label><input type="number" id="tCuring" value="45" min="1" step="1" /></div>
+            <div class="field"><label>الانكماش الحجمي (<span class="ltr">f<sub>shrink</sub></span>) <span class="unit">%</span></label><input type="number" id="fShrink" value="40" min="0" max="85" step="1" /></div>
+            <div class="field"><label>ارتفاع كومات الإنضاج (<span class="ltr">h<sub>cur</sub></span>) <span class="unit">m</span></label><input type="number" id="hCuring" value="2.0" min="0.3" step="0.1" /></div>
+          </div>
+
+          <div class="blueprint-grid">
+            <div class="blueprint-box">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.35rem;">
+                <span style="font-size:0.76rem; font-weight:700; color:var(--emerald);">المقطع العرضي (Cross-Section)</span>
+                <span class="ltr" style="font-size:0.72rem; color:var(--text-secondary);" id="svgAreaLabel">Aw = 3.00 m²</span>
+              </div>
+              <svg viewBox="0 0 340 190" role="img" aria-label="المقطع العرضي للمصفوفة">
+                <defs><pattern id="bpGrid1" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M 20 0 L 0 0 0 20" fill="none" stroke="#1e293b" stroke-width="0.7"/></pattern></defs>
+                <rect width="340" height="190" fill="url(#bpGrid1)" rx="6"/>
+                <line x1="25" y1="142" x2="315" y2="142" stroke="#64748b" stroke-width="2"/>
+                <path id="svgProfilePath" d="M 70 142 Q 170 22 270 142 Z" fill="rgba(16, 185, 129, 0.24)" stroke="#10b981" stroke-width="2.5"/>
+                <line id="svgHeightLine" x1="170" y1="82" x2="170" y2="142" stroke="#06b6d4" stroke-width="1.6" stroke-dasharray="4 3"/>
+                <text id="svgHeightText" x="178" y="116" fill="#06b6d4" font-size="11.5" font-family="monospace">h = 1.50m</text>
+                <line x1="70" y1="158" x2="270" y2="158" stroke="#f59e0b" stroke-width="1.6"/>
+                <line x1="70" y1="153" x2="70" y2="163" stroke="#f59e0b" stroke-width="1.6"/>
+                <line x1="270" y1="153" x2="270" y2="163" stroke="#f59e0b" stroke-width="1.6"/>
+                <text id="svgWidthText" x="170" y="177" fill="#f59e0b" font-size="11.5" font-family="monospace" text-anchor="middle">w = 3.00m | s = 3.00m</text>
+              </svg>
+            </div>
+            <div class="blueprint-box">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.35rem;">
+                <span style="font-size:0.76rem; font-weight:700; color:var(--cyan);">توزيع المساحة (Footprint)</span>
+                <span class="ltr" style="font-size:0.72rem; color:var(--text-secondary);" id="svgSummaryLabel">336.9 m²</span>
+              </div>
+              <svg viewBox="0 0 340 190" role="img" aria-label="توزيع مساحة منشأة التسميد">
+                <defs><pattern id="bpGrid2" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M 20 0 L 0 0 0 20" fill="none" stroke="#1e293b" stroke-width="0.7"/></pattern></defs>
+                <rect width="340" height="190" fill="url(#bpGrid2)" rx="6"/>
+                <rect x="18" y="24" width="210" height="118" rx="6" fill="rgba(6, 182, 212, 0.16)" stroke="#06b6d4" stroke-width="2"/>
+                <line x1="34" y1="48" x2="212" y2="48" stroke="#10b981" stroke-width="6" stroke-linecap="round" opacity="0.78"/>
+                <line x1="34" y1="73" x2="212" y2="73" stroke="#10b981" stroke-width="6" stroke-linecap="round" opacity="0.78"/>
+                <line x1="34" y1="98" x2="212" y2="98" stroke="#10b981" stroke-width="6" stroke-linecap="round" opacity="0.78"/>
+                <line x1="34" y1="123" x2="212" y2="123" stroke="#10b981" stroke-width="6" stroke-linecap="round" opacity="0.78"/>
+                <text id="svgActiveLabel" x="123" y="158" fill="#06b6d4" font-size="11" font-family="monospace" text-anchor="middle">A_pad: 283.7 m²</text>
+                <rect x="238" y="24" width="84" height="118" rx="6" fill="rgba(245, 158, 11, 0.16)" stroke="#f59e0b" stroke-width="2"/>
+                <circle cx="280" cy="62" r="14" fill="rgba(245,158,11,0.35)" stroke="#f59e0b"/>
+                <circle cx="280" cy="106" r="14" fill="rgba(245,158,11,0.35)" stroke="#f59e0b"/>
+                <text id="svgCuringLabel" x="280" y="158" fill="#f59e0b" font-size="11" font-family="monospace" text-anchor="middle">53.2 m²</text>
+                <text id="svgTotalFootprintText" x="170" y="179" fill="#f1f5f9" font-size="11.5" font-family="monospace" text-anchor="middle" font-weight="bold">Total = 336.87 m²</text>
+              </svg>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title">النتائج الحسابية للمقاطع والمساحات</h3>
+            <span class="badge badge-emerald ltr">637.0210(h)</span>
+          </div>
+
+          <div class="grid-3" style="margin-bottom:0.7rem;">
+            <div class="eq-box" id="boxEq27" style="margin-bottom:0;">
+              <div class="eq-header"><span class="eq-name" style="font-size:0.78rem;">مثلثي</span><span class="eq-id">Eq (2-7)</span></div>
+              <div class="eq-formula" style="font-size:0.7rem;">0.5 &times; w &times; h</div>
+              <div class="eq-value" id="res27" style="font-size:0.96rem;">2.25 m²</div>
+            </div>
+            <div class="eq-box highlight-emerald" id="boxEq28" style="margin-bottom:0;">
+              <div class="eq-header"><span class="eq-name" style="font-size:0.78rem;">مكافئ</span><span class="eq-id">Eq (2-8)</span></div>
+              <div class="eq-formula" style="font-size:0.7rem;">(2/3) &times; w &times; h</div>
+              <div class="eq-value" id="res28" style="font-size:0.96rem;">3.00 m²</div>
+            </div>
+            <div class="eq-box" id="boxEq29" style="margin-bottom:0;">
+              <div class="eq-header"><span class="eq-name" style="font-size:0.78rem;">شبه منحرف</span><span class="eq-id">Eq (2-9)</span></div>
+              <div class="eq-formula" style="font-size:0.7rem;">((w<sub>b</sub>+w<sub>t</sub>)/2)&times;h</div>
+              <div class="eq-value" id="res29" style="font-size:0.96rem;">3.15 m²</div>
+            </div>
+          </div>
+
+          <div class="eq-box">
+            <div class="eq-header"><span class="eq-name">الحجم النشط والطول الكلي للمصفوفات</span><span class="eq-id">Eq (2-10)</span></div>
+            <div class="eq-formula">V<sub>active</sub> = V<sub>daily</sub> &times; t<sub>active</sub> | L<sub>w</sub> = V<sub>active</sub> / A<sub>w</sub></div>
+            <div class="eq-result-row">
+              <span style="font-size:0.78rem; color:var(--text-secondary);">الحجم النشط: <strong class="ltr" style="color:var(--text-primary);" id="res210Vol">118.20 m³</strong></span>
+              <span class="eq-value" id="res210">L<sub>w</sub> = 39.40 m</span>
+            </div>
+          </div>
+
+          <div class="eq-box highlight-emerald">
+            <div class="eq-header"><span class="eq-name">مساحة أرضية التسميد النشط (شاملة الممرات والمناورة)</span><span class="eq-id">Eq (2-11)</span></div>
+            <div class="eq-formula">A<sub>pad</sub> = [L<sub>w</sub> &times; (w + s)] &times; (1 + f<sub>apron</sub>)</div>
+            <div class="eq-result-row">
+              <span style="font-size:0.76rem; color:var(--text-secondary);" id="res211Sub">صافي المصفوفات والممرات: <span class="ltr">236.4 m²</span></span>
+              <span class="eq-value" id="res211">283.68 m²</span>
+            </div>
+          </div>
+
+          <div class="eq-box">
+            <div class="eq-header"><span class="eq-name">حجم ومساحة ساحة الإنضاج (بعد الانكماش)</span><span class="eq-id">Eq (2-12)</span></div>
+            <div class="eq-formula">V<sub>cur</sub> = V<sub>daily</sub> &times; t<sub>cur</sub> &times; (1 - f<sub>shrink</sub>) | A<sub>cur</sub> = V<sub>cur</sub> / h<sub>cur</sub></div>
+            <div class="eq-result-row">
+              <span style="font-size:0.78rem; color:var(--text-secondary);">حجم الإنضاج: <strong class="ltr" style="color:var(--text-primary);" id="res212Vol">106.38 m³</strong></span>
+              <span class="eq-value" id="res212">A<sub>curing</sub> = 53.19 m²</span>
+            </div>
+          </div>
+
+          <div class="kpi-card" style="border-color:var(--cyan-border);">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <span class="kpi-label">المساحة الإجمالية للمنشأة (<span class="ltr">A<sub>total</sub> = A<sub>pad</sub> + A<sub>curing</sub></span>)</span>
+              <span class="badge badge-cyan">تُرحّل للمرحلة 3</span>
+            </div>
+            <div class="kpi-val" style="color:var(--cyan);" id="resTotalArea">336.87 m²</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MODULE 3: 637.0210(h)(1) & 637.0209(h) -->
+    <section id="mod3" class="module-panel">
+      <div class="section-banner">
+        <div>
+          <h2>المرحلة 3 — الجريان السطحي وثبات السماد (<span class="ltr">637.0210(h)(1) &amp; 637.0209(h)</span>)</h2>
+          <p>تحجيم حوض العصارة ومياه الأمطار بطريقة <span class="ltr">SCS-CN</span> وتقييم الاستقرار البيولوجي للسماد.</p>
+        </div>
+        <span class="badge badge-cyan ltr">Eq (2-13) – (2-14)</span>
+      </div>
+
+      <div class="grid-equal">
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title">1. الجريان السطحي وحوض التجميع (<span class="ltr">SCS-CN</span>)</h3>
+            <span class="eq-id">637.0210(h)(1) | Eq (2-13)</span>
+          </div>
+          <div class="form-grid" style="margin-bottom:0.9rem;">
+            <div class="field"><label>المساحة الإجمالية (<span class="ltr">A<sub>total</sub></span>) <span class="unit">m²</span></label><input type="number" id="aTotalRunoff" value="336.87" min="0" step="1" readonly /></div>
+            <div class="field"><label>رقم المنحنى (<span class="ltr">CN</span>) <span class="unit">30–100</span></label><input type="number" id="cnValue" value="94" min="30" max="100" step="1" /></div>
+            <div class="field">
+              <label>وحدة الهطول المطري</label>
+              <select id="rainUnit">
+                <option value="in" selected>بوصة (inches — معيار NRCS)</option>
+                <option value="mm">ملليمتر (mm)</option>
+              </select>
+            </div>
+            <div class="field"><label>عمق العاصفة (<span class="ltr">P</span>) <span class="unit" id="rainUnitBadge">in</span></label><input type="number" id="precipP" value="3.0" min="0" step="0.1" /></div>
+          </div>
+          <div class="eq-box highlight-emerald">
+            <div class="eq-header"><span class="eq-name">حجم حوض التجميع المطلوب</span><span class="eq-id">Eq (2-13)</span></div>
+            <div class="eq-formula">S = (1000 / CN) - 10 | Q = (P - 0.2S)² / (P + 0.8S) | V<sub>runoff</sub> = A<sub>total</sub> &times; Q</div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.55rem; margin-top:0.55rem;">
+              <div class="kpi-card"><span class="kpi-label">الاحتجاز الأقصى (<span class="ltr">S</span>)</span><span class="kpi-val" style="font-size:0.95rem;" id="resS">0.638 in (16.2 mm)</span></div>
+              <div class="kpi-card"><span class="kpi-label">عمق الجريان (<span class="ltr">Q</span>)</span><span class="kpi-val" style="font-size:0.95rem; color:var(--cyan);" id="resQ">2.35 in (59.7 mm)</span></div>
+            </div>
+            <div class="eq-result-row" style="margin-top:0.75rem; padding-top:0.6rem; border-top:1px solid var(--border-subtle);">
+              <span style="font-size:0.82rem; font-weight:700;">حجم الحوض (<span class="ltr">V<sub>runoff</sub></span>):</span>
+              <span class="eq-value" style="font-size:1.15rem;" id="res213">20.11 m³ (20,110 L)</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title">2. مؤشر ثبات ونضج السماد العضوي</h3>
+            <span class="eq-id">637.0209(h) | Eq (2-14)</span>
+          </div>
+          <div class="form-grid" style="margin-bottom:0.9rem;">
+            <div class="field"><label>المواد المتطايرة الابتدائية (<span class="ltr">VS<sub>1</sub></span>) <span class="unit">% جاف</span></label><input type="number" id="vs1Stability" value="82" min="1" max="99" step="0.5" /></div>
+            <div class="field"><label>المواد المتطايرة النهائية (<span class="ltr">VS<sub>2</sub></span>) <span class="unit">% جاف</span></label><input type="number" id="vs2Stability" value="64" min="1" max="99" step="0.5" /></div>
+          </div>
+          <div class="eq-box highlight-emerald" id="boxEq214">
+            <div class="eq-header"><span class="eq-name">نسبة تحلل المواد المتطايرة الحقيقية</span><span class="eq-id">Eq (2-14)</span></div>
+            <div class="eq-formula">%VS<sub>reduction</sub> = [1 - (VS<sub>2</sub>(1 - VS<sub>1</sub>)) / (VS<sub>1</sub>(1 - VS<sub>2</sub>))] &times; 100</div>
+            <div class="eq-result-row" style="margin-top:0.65rem;">
+              <span id="stabilityBadge" class="badge badge-emerald">مستقر بيولوجياً (<span class="ltr">&ge; 50%</span>)</span>
+              <span class="eq-value" style="font-size:1.25rem;" id="res214">60.98 %</span>
+            </div>
+            <div class="gauge-track" style="height:10px; margin-top:0.6rem;"><div class="gauge-fill" id="gaugeStability" style="width:61%; background:var(--emerald);"></div></div>
+            <div class="smart-alert warn" id="alert214"></div>
+            <p style="font-size:0.76rem; color:var(--text-secondary); margin-top:0.55rem;">
+              <strong>معيار <span class="ltr">NRCS 637.0209(h)</span>:</strong> يُعد السماد مستقراً وجاهزاً للاستخدام الآمن عندما يتجاوز التحلل الحقيقي للمواد المتطايرة <span class="ltr">&ge; 50%</span>.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MODULE 4: 637.0208 -->
+    <section id="mod4" class="module-panel">
+      <div class="section-banner">
+        <div>
+          <h2>المرحلة 4 — التهوية وقدرة المنفاخ (<span class="ltr">Section 637.0208 + Haug/Rynk</span>)</h2>
+          <p>مقارنة الوظائف الثلاث للتهوية (الأكسجين، إزالة الرطوبة، إزالة الحرارة) لتحديد التدفق الحاكم والفتحات وقدرة المنفاخ.</p>
+        </div>
+        <span class="badge badge-cyan ltr">637.0208 | Eq (2-15) – (2-19)</span>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title">معطيات الدفعة والهواء والمنفاخ</h3>
+            <span class="badge badge-cyan ltr">ASP / In-Vessel</span>
+          </div>
+          <h4 style="font-size:0.82rem; color:var(--emerald); margin-bottom:0.45rem;">أولاً: خصائص الكتلة البيولوجية</h4>
+          <div class="form-grid" style="margin-bottom:0.9rem;">
+            <div class="field"><label>وزن الدفعة (<span class="ltr">W<sub>batch</sub></span>) <span class="unit">kg</span></label><input type="number" id="wBatch" value="10000" min="10" step="100" /></div>
+            <div class="field"><label>الرطوبة الابتدائية (<span class="ltr">M<sub>1</sub></span>) <span class="unit">%</span></label><input type="number" id="m1Batch" value="60" min="5" max="95" step="1" /></div>
+            <div class="field"><label>الرطوبة النهائية (<span class="ltr">M<sub>2</sub></span>) <span class="unit">%</span></label><input type="number" id="m2Batch" value="45" min="5" max="90" step="1" /></div>
+            <div class="field"><label>المواد المتطايرة (<span class="ltr">VS<sub>1</sub></span>) <span class="unit">%</span></label><input type="number" id="vsBatch" value="80" min="5" max="99" step="1" /></div>
+            <div class="field"><label>القابل للتحلل (<span class="ltr">BVS/VS</span>) <span class="unit">%</span></label><input type="number" id="bvsFrac" value="50" min="5" max="100" step="1" /></div>
+            <div class="field"><label>مدة التهوية (<span class="ltr">t</span>) <span class="unit">days</span></label><input type="number" id="tAeration" value="21" min="1" step="1" /></div>
+          </div>
+
+          <h4 style="font-size:0.82rem; color:var(--cyan); margin-bottom:0.45rem;">ثانياً: المعاملات السيكرومترية والحرارية</h4>
+          <label style="display:flex; align-items:center; gap:0.45rem; font-size:0.78rem; color:var(--text-secondary); margin-bottom:0.6rem; cursor:pointer;">
+            <input type="checkbox" id="togglePsychroCalc" style="width:17px; height:17px; accent-color:var(--cyan);" />
+            <span>حساب <span class="ltr">W</span> و <span class="ltr">h</span> تلقائياً من الحرارة والرطوبة النسبية</span>
+          </label>
+          <div id="psychroTempFields" class="form-grid" style="display:none; background:rgba(6,182,212,0.06); padding:0.6rem; border-radius:8px; margin-bottom:0.7rem; border:1px dashed var(--cyan-border);">
+            <div class="field"><label>حرارة المحيط (<span class="ltr">T<sub>amb</sub></span>) <span class="unit">&deg;C</span></label><input type="number" id="tAmb" value="25" step="0.5" /></div>
+            <div class="field"><label>الرطوبة النسبية (<span class="ltr">RH</span>) <span class="unit">%</span></label><input type="number" id="rhAmb" value="60" min="0" max="100" step="1" /></div>
+            <div class="field"><label>حرارة العادم (<span class="ltr">T<sub>out</sub></span>) <span class="unit">&deg;C</span></label><input type="number" id="tExhaust" value="55" step="0.5" /></div>
+          </div>
+          <div class="form-grid" style="margin-bottom:0.9rem;">
+            <div class="field"><label>رطوبة الداخل (<span class="ltr">W<sub>in</sub></span>) <span class="unit">kg/kg</span></label><input type="number" id="wIn" value="0.012" min="0" step="0.001" /></div>
+            <div class="field"><label>رطوبة الخارج (<span class="ltr">W<sub>out</sub></span>) <span class="unit">kg/kg</span></label><input type="number" id="wOut" value="0.115" min="0.001" step="0.001" /></div>
+            <div class="field"><label>إنثالبي الداخل (<span class="ltr">h<sub>in</sub></span>) <span class="unit">kJ/kg</span></label><input type="number" id="hIn" value="55.5" step="0.5" /></div>
+            <div class="field"><label>إنثالبي الخارج (<span class="ltr">h<sub>out</sub></span>) <span class="unit">kJ/kg</span></label><input type="number" id="hOut" value="355.5" step="0.5" /></div>
+            <div class="field"><label>معامل <span class="ltr">O<sub>2</sub></span> (<span class="ltr">k<sub>O2</sub></span>) <span class="unit">kg/kg</span></label><input type="number" id="kO2" value="1.5" min="0.1" max="4" step="0.05" /></div>
+            <div class="field"><label>كفاءة <span class="ltr">O<sub>2</sub></span> (<span class="ltr">&eta;<sub>O2</sub></span>) <span class="unit">كسر</span></label><input type="number" id="etaO2" value="0.10" min="0.01" max="1" step="0.01" /></div>
+            <div class="field"><label>حرارة الأكسدة (<span class="ltr">H<sub>VS</sub></span>) <span class="unit">kJ/kg</span></label><input type="number" id="hVs" value="17500" min="1000" step="100" /></div>
+            <div class="field"><label>الفقد الحراري (<span class="ltr">f<sub>loss</sub></span>) <span class="unit">%</span></label><input type="number" id="fLoss" value="15" min="0" max="80" step="1" /></div>
+            <div class="field"><label>معامل الذروة (<span class="ltr">F<sub>peak</sub></span>) <span class="unit">&times;</span></label><input type="number" id="fPeak" value="2.5" min="1" max="5" step="0.1" /></div>
+            <div class="field"><label>كثافة الهواء (<span class="ltr">&rho;<sub>air</sub></span>) <span class="unit">kg/m³</span></label><input type="number" id="rhoAir" value="1.20" min="0.5" max="1.6" step="0.01" /></div>
+          </div>
+
+          <h4 style="font-size:0.82rem; color:var(--amber); margin-bottom:0.45rem;">ثالثاً: هندسة الأنابيب المثقبة والمنفاخ (<span class="ltr">Eq 2-19</span>)</h4>
+          <div class="form-grid">
+            <div class="field"><label>قطر الثقب (<span class="ltr">d<sub>o</sub></span>) <span class="unit">mm</span></label><input type="number" id="dOrifice" value="12" min="2" max="50" step="0.5" /></div>
+            <div class="field"><label>معامل التصريف (<span class="ltr">C<sub>d</sub></span>) <span class="unit">-</span></label><input type="number" id="cdOrifice" value="0.61" min="0.3" max="0.98" step="0.01" /></div>
+            <div class="field"><label>ضغط الثقب (<span class="ltr">&Delta;P<sub>o</sub></span>) <span class="unit">Pa</span></label><input type="number" id="dpOrifice" value="250" min="10" step="10" /></div>
+            <div class="field"><label>الضغط الكلي (<span class="ltr">&Delta;P<sub>total</sub></span>) <span class="unit">Pa</span></label><input type="number" id="dpTotal" value="1250" min="50" step="50" /></div>
+            <div class="field"><label>كفاءة المنفاخ (<span class="ltr">&eta;<sub>b</sub></span>) <span class="unit">كسر</span></label><input type="number" id="etaBlower" value="0.65" min="0.15" max="0.95" step="0.01" /></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title">نتائج التهوية ومقارنة التدفقات</h3>
+            <span class="badge badge-emerald ltr">637.0208 + Haug/Rynk</span>
+          </div>
+          <div class="smart-alert warn" id="alertMod4"></div>
+
+          <div style="background:var(--bg-surface-elevated); border:1px solid var(--border-subtle); border-radius:var(--radius-md); padding:0.8rem; margin-bottom:0.8rem;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.55rem; flex-wrap:wrap; gap:0.4rem;">
+              <span style="font-size:0.8rem; font-weight:700;">مقارنة التدفق المتوسط للوظائف الثلاث</span>
+              <span class="badge badge-amber" id="governingBadge">الحاكم: الأكسجين</span>
+            </div>
+            <div class="bar-row"><div class="bar-meta"><span>1. الأكسجين (<span class="ltr">Q<sub>air,O2</sub></span>)</span><strong class="ltr" id="barO2Text">171.0 m³/h</strong></div><div class="bar-bg"><div class="bar-fill" id="barO2" style="width:100%; background:var(--emerald);"></div></div></div>
+            <div class="bar-row"><div class="bar-meta"><span>2. إزالة الرطوبة (<span class="ltr">Q<sub>air,moisture</sub></span>)</span><strong class="ltr" id="barMoistText">79.2 m³/h</strong></div><div class="bar-bg"><div class="bar-fill" id="barMoist" style="width:46%; background:var(--cyan);"></div></div></div>
+            <div class="bar-row" style="margin-bottom:0;"><div class="bar-meta"><span>3. إزالة الحرارة (<span class="ltr">Q<sub>air,heat</sub></span>)</span><strong class="ltr" id="barHeatText">131.2 m³/h</strong></div><div class="bar-bg"><div class="bar-fill" id="barHeat" style="width:77%; background:var(--amber);"></div></div></div>
+          </div>
+
+          <div class="eq-box">
+            <div class="eq-header"><span class="eq-name">الطلب الستوكيومتري للأكسجين وتدفق الهواء</span><span class="eq-id">Eq (2-15)</span></div>
+            <div class="eq-formula">M<sub>O2</sub> = k<sub>O2</sub> &times; M<sub>BVS</sub> | Q<sub>air,O2</sub> = M<sub>O2</sub> / (0.232 &times; &rho;<sub>air</sub> &times; &eta;<sub>O2</sub> &times; t)</div>
+            <div class="eq-result-row"><span style="font-size:0.75rem; color:var(--text-secondary);" id="eq215Sub">M_BVS = 1,600 kg | M_O2 = 2,400 kg</span><span class="eq-value" id="res215">171.05 m³/h</span></div>
+          </div>
+          <div class="eq-box">
+            <div class="eq-header"><span class="eq-name">الماء الكلي الواجب تبخيره (شامل الماء الأيضي 0.56)</span><span class="eq-id">Eq (2-16)</span></div>
+            <div class="eq-formula">M<sub>w,evap</sub> = (M<sub>w,initial</sub> - M<sub>w,final</sub>) + 0.56 &times; M<sub>BVS</sub></div>
+            <div class="eq-result-row"><span style="font-size:0.75rem; color:var(--text-secondary);" id="eq216Sub">متبخر: 4,036 kg + أيضي: 896 kg</span><span class="eq-value" id="res216">4,932.4 kg H₂O</span></div>
+          </div>
+          <div class="eq-box">
+            <div class="eq-header"><span class="eq-name">تدفق الهواء لإزالة الرطوبة</span><span class="eq-id">Eq (2-17)</span></div>
+            <div class="eq-formula">Q<sub>air,moisture</sub> = M<sub>w,evap</sub> / [&rho;<sub>air</sub> &times; (W<sub>out</sub> - W<sub>in</sub>) &times; t]</div>
+            <div class="eq-result-row"><span style="font-size:0.75rem; color:var(--text-secondary);"><span class="ltr">&Delta;W = <span id="eq217Sub">0.1030 kg/kg</span></span></span><span class="eq-value" id="res217">79.18 m³/h</span></div>
+          </div>
+          <div class="eq-box highlight-amber">
+            <div class="eq-header"><span class="eq-name">تدفق إزالة الحرارة والتدفق التصميمي الحاكم</span><span class="eq-id">Eq (2-18)</span></div>
+            <div class="eq-formula">Q<sub>air,heat</sub> = [H<sub>VS</sub> &times; M<sub>BVS</sub> &times; (1 - f<sub>loss</sub>)] / [&rho;<sub>air</sub> &times; (h<sub>out</sub> - h<sub>in</sub>) &times; t]</div>
+            <div class="eq-result-row"><span style="font-size:0.76rem; color:var(--text-secondary);">تدفق الحرارة: <strong class="ltr" style="color:var(--text-primary);" id="res218Heat">131.17 m³/h</strong></span><span class="eq-value" style="color:var(--amber);" id="res218">Q<sub>design</sub> = 427.6 m³/h</span></div>
+            <div style="font-size:0.75rem; color:var(--text-secondary); margin-top:0.25rem;" id="res218Units"></div>
+          </div>
+          <div class="eq-box highlight-emerald">
+            <div class="eq-header"><span class="eq-name">تدفق الفتحات وقدرة المنفاخ الكهربائي</span><span class="eq-id">Eq (2-19)</span></div>
+            <div class="eq-formula">Q<sub>orifice</sub> = C<sub>d</sub> A<sub>o</sub> &radic;(2&Delta;P<sub>o</sub>/&rho;<sub>air</sub>) | P<sub>blower</sub> = (Q<sub>design</sub> &times; &Delta;P<sub>total</sub>) / (1000 &times; &eta;<sub>blower</sub>)</div>
+            <div class="eq-result-row"><span style="font-size:0.76rem; color:var(--text-secondary);" id="eq219Sub">تدفق الثقب: 5.07 m³/h ← العدد: 85 ثقباً</span><span class="eq-value" id="res219">0.228 kW (0.31 hp)</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MODULE 5: AUDIT SUMMARY -->
+    <section id="summary" class="module-panel">
+      <div class="section-banner">
+        <div>
+          <h2>لوحة التدقيق الهندسي الشاملة — المعادلات الـ 19 المعتمدة</h2>
+          <p>تقرير موحّد بأرقام الأقسام المصححة وفق <span class="ltr">USDA NEH Part 637 Ch. 2</span> وكتاب «هندسة الذهب الأسود».</p>
+        </div>
+        <div style="display:flex; gap:0.45rem; flex-wrap:wrap;">
+          <button type="button" class="btn btn-sm btn-emerald" id="btnShareWhatsApp2">مشاركة واتساب</button>
+          <button type="button" class="btn btn-sm btn-cyan" id="btnPrintReport2">طباعة تقرير A4</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>المعادلة</th>
+                <th>القسم المرجعي</th>
+                <th>المتغير الهندسي</th>
+                <th>الصيغة الرياضية</th>
+                <th>القيمة المحسوبة</th>
+                <th>المطابقة</th>
+              </tr>
+            </thead>
+            <tbody id="auditTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Fixed Bottom Navigation Bar -->
+  <nav class="bottom-nav" role="tablist" aria-label="التنقل بين مراحل التصميم">
+    <button type="button" class="bnav-btn active" data-tab="mod1" role="tab" aria-selected="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>
+      <span>1. الخلطة</span>
+    </button>
+    <button type="button" class="bnav-btn" data-tab="mod2" role="tab" aria-selected="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><polygon points="12 2 2 19 22 19 12 2"/></svg>
+      <span>2. المصفوفات</span>
+    </button>
+    <button type="button" class="bnav-btn" data-tab="mod3" role="tab" aria-selected="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+      <span>3. الجريان</span>
+    </button>
+    <button type="button" class="bnav-btn" data-tab="mod4" role="tab" aria-selected="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M9.59 4.59A2 2 0 1 1 11 8H2m10.59 11.41A2 2 0 1 0 14 16H2m15.73-8.27A2.5 2.5 0 1 1 19.5 12H2"/></svg>
+      <span>4. التهوية</span>
+    </button>
+    <button type="button" class="bnav-btn" data-tab="summary" role="tab" aria-selected="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+      <span>التدقيق</span>
+    </button>
+  </nav>
+
+  <!-- Modal 1: Saved Recipes -->
+  <div class="modal-backdrop" id="modalRecipes" role="dialog" aria-modal="true" aria-labelledby="modalRecipesTitle">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h3 id="modalRecipesTitle">الوصفات المحفوظة محلياً (بدون إنترنت)</h3>
+        <button type="button" class="close-btn" data-close="modalRecipes" aria-label="إغلاق">&times;</button>
+      </div>
+      <div style="background:var(--bg-surface-elevated); border:1px solid var(--border-subtle); border-radius:var(--radius-md); padding:0.75rem; margin-bottom:0.9rem;">
+        <div class="field" style="margin-bottom:0.55rem;">
+          <label>اسم المزرعة أو الدفعة</label>
+          <input type="text" id="recipeNameInput" maxlength="80" placeholder="مثال: مزرعة الزيتون — دفعة خريف 2026" />
+        </div>
+        <button type="button" class="btn btn-emerald btn-full" id="btnConfirmSaveRecipe">حفظ الخلطة الحالية في الجهاز</button>
+      </div>
+      <div id="savedRecipesList"></div>
+      <div id="comparePanel" style="display:none; margin-top:0.85rem; padding-top:0.8rem; border-top:1px solid var(--border-subtle);">
+        <h4 style="font-size:0.86rem; color:var(--cyan); margin-bottom:0.5rem;">مقارنة سريعة بين وصفتين</h4>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>المعيار</th><th id="cmpTitle1">الوصفة 1</th><th id="cmpTitle2">الوصفة 2</th></tr></thead>
+            <tbody id="cmpBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 2: Scientific Guide & Book Portal -->
+  <div class="modal-backdrop" id="modalGuide" role="dialog" aria-modal="true" aria-labelledby="modalGuideTitle">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h3 id="modalGuideTitle">الدليل الهندسي والمرجعية العلمية</h3>
+        <button type="button" class="close-btn" data-close="modalGuide" aria-label="إغلاق">&times;</button>
+      </div>
+      <p style="font-size:0.83rem; color:var(--text-secondary); margin-bottom:0.8rem;">
+        يعتمد محرك الحساب في هذا التطبيق بنسبة <span class="ltr">100%</span> على الدليل الهندسي الوطني الأمريكي <strong style="color:var(--text-primary);"><span class="ltr">USDA NRCS NEH Part 637 — Chapter 2 (Composting)</span></strong> ومنهجية <span class="ltr">Haug / Rynk</span> للتهوية القسرية:
+      </p>
+      <div class="eq-box" style="margin-bottom:0.55rem;">
+        <div class="eq-header"><span class="eq-name">المرحلة 1: تصميم الخلطة (المعادلات 2-1 إلى 2-6)</span><span class="eq-id">637.0202</span></div>
+        <p style="font-size:0.76rem; color:var(--text-secondary);">موازنة الرطوبة (<span class="ltr">50%–65%</span>)، نسبة <span class="ltr">C:N</span> (<span class="ltr">25:1–40:1</span>)، والكثافة الظاهرية (<span class="ltr">&lt; 600 kg/m³</span>) مع قيم الملحق <span class="ltr">Appendix 2A</span>.</p>
+      </div>
+      <div class="eq-box" style="margin-bottom:0.55rem;">
+        <div class="eq-header"><span class="eq-name">المرحلة 2: هندسة المصفوفات والمساحات (2-7 إلى 2-12)</span><span class="eq-id">637.0210(h)</span></div>
+        <p style="font-size:0.76rem; color:var(--text-secondary);">تحجيم المقاطع الهندسية الثلاثة، الطول النشط، ومساحتي أرضية التسميد وساحة الإنضاج بعد الانكماش.</p>
+      </div>
+      <div class="eq-box" style="margin-bottom:0.55rem;">
+        <div class="eq-header"><span class="eq-name">المرحلة 3: الجريان السطحي وثبات السماد (2-13 و 2-14)</span><span class="eq-id">637.0210(h)(1) &amp; 637.0209(h)</span></div>
+        <p style="font-size:0.76rem; color:var(--text-secondary);">تحجيم حوض العصارة بطريقة <span class="ltr">SCS-CN</span> وحساب التحلل الحقيقي للمواد المتطايرة (<span class="ltr">&ge; 50%</span>).</p>
+      </div>
+      <div class="eq-box" style="margin-bottom:0.55rem;">
+        <div class="eq-header"><span class="eq-name">المرحلة 4: التهوية وقدرة المنفاخ (2-15 إلى 2-19)</span><span class="eq-id">637.0208 + Haug/Rynk</span></div>
+        <p style="font-size:0.76rem; color:var(--text-secondary);">موازنة الأكسجين، الماء الأيضي (<span class="ltr">0.56</span>)، إزالة الحرارة، عدد الفتحات في الأنابيب، وقدرة المنفاخ.</p>
+      </div>
+      <div class="book-card">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:0.5rem; flex-wrap:wrap; margin-bottom:0.45rem;">
+          <span class="badge badge-emerald">المرجع التطبيقي العربي</span>
+          <span class="badge badge-amber">92 صفحة • 44 معادلة</span>
+        </div>
+        <h4 style="font-size:1.02rem; font-weight:800; color:var(--text-primary); margin-bottom:0.35rem;">
+          كتاب «هندسة الذهب الأسود — الدليل الهندسي التطبيقي لصناعة الكومبوست»
+        </h4>
+        <p style="font-size:0.8rem; color:var(--text-secondary); margin-bottom:0.75rem;">
+          الطبعة العربية الكاملة غير المختصرة (الأقسام <span class="ltr">637.0200–637.0215</span>)، شاملةً 44 معادلة، 9 جداول فنية، 16 شكلاً متجهياً معرّباً، أكثر من 70 مادة خام، ودليل مختبر المزرعة المنزلي — إصدار <strong style="color:var(--emerald);">سر الفلاح | البصمة الزراعية</strong>.
+        </p>
+        <button type="button" class="btn btn-emerald btn-full" id="btnOrderBook">
+          طلب النسخة الكاملة من كتاب «هندسة الذهب الأسود»
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 3: iPhone / Safari Install Guide -->
+  <div class="modal-backdrop" id="modalIOSInstall" role="dialog" aria-modal="true" aria-labelledby="modalIOSTitle">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h3 id="modalIOSTitle">تثبيت التطبيق على iPhone / iPad</h3>
+        <button type="button" class="close-btn" data-close="modalIOSInstall" aria-label="إغلاق">&times;</button>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:0.65rem; font-size:0.85rem; color:var(--text-secondary);">
+        <div class="eq-box" style="margin:0;">1️⃣ اضغط على زر <strong>المشاركة (Share)</strong> أسفل متصفح Safari.</div>
+        <div class="eq-box" style="margin:0;">2️⃣ اختر <strong>«إضافة إلى الشاشة الرئيسية» (Add to Home Screen)</strong>.</div>
+        <div class="eq-box" style="margin:0;">3️⃣ اضغط <strong>«إضافة» (Add)</strong> — سيظهر التطبيق بأيقونة البصمة الزراعية ويعمل 100% بدون إنترنت!</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toastMsg" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // رقم واتساب سر الفلاح بالصيغة الدولية (جاهز ومثبّت)
+      const WHATSAPP_SELLER_PHONE = '212647682966';
+      const BOOK_STORE_URL = '';
+
+      const STORAGE_KEY = 'sir_alfallah_compost_recipes_v1';
+      const $ = (id) => document.getElementById(id);
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      const num = (id, fallback = 0) => {
+        const el = $(id);
+        if (!el) return fallback;
+        const val = parseFloat(el.value);
+        return Number.isFinite(val) ? val : fallback;
+      };
+
+      const fmt = (val, decimals = 2) => {
+        if (!Number.isFinite(val)) return '—';
+        return val.toLocaleString('en-US', {
+          minimumFractionDigits: decimals,
+          maximumFractionDigits: decimals
+        });
+      };
+
+      let toastTimer = null;
+      function showToast(message) {
+        const toast = $('toastMsg');
+        if (!toast) return;
+        toast.textContent = message;
+        toast.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toast.classList.remove('show'), 3200);
+      }
+
+      function dismissSplash() {
+        const s = $('splashScreen');
+        if (s) s.classList.add('hidden');
+      }
+      setTimeout(dismissSplash, 700);
+      if ($('splashScreen')) $('splashScreen').addEventListener('click', dismissSplash);
+
+      // Service Worker Registration
+      if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('./service-worker.js').catch(() => {});
+        });
+      }
+
+      function updateOnlineStatus() {
+        const pill = $('connPill'), txt = $('connText');
+        if (!pill || !txt) return;
+        if (navigator.onLine) {
+          pill.classList.remove('is-offline');
+          txt.textContent = 'متصل • مخزّن محلياً';
+        } else {
+          pill.classList.add('is-offline');
+          txt.textContent = 'وضع بدون إنترنت ✓';
+        }
+      }
+      window.addEventListener('online', () => { updateOnlineStatus(); showToast('عاد الاتصال بالإنترنت'); });
+      window.addEventListener('offline', () => { updateOnlineStatus(); showToast('أنت تعمل الآن في وضع بدون إنترنت (Offline) بنجاح ✓'); });
+      updateOnlineStatus();
+
+      let deferredInstallPrompt = null;
+      const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+      const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredInstallPrompt = e;
+        if ($('btnInstallApp')) $('btnInstallApp').style.display = 'inline-flex';
+        if (!isStandalone && $('installBanner')) $('installBanner').classList.add('show');
+      });
+
+      window.addEventListener('appinstalled', () => {
+        deferredInstallPrompt = null;
+        if ($('btnInstallApp')) $('btnInstallApp').style.display = 'none';
+        if ($('installBanner')) $('installBanner').classList.remove('show');
+        showToast('تم تثبيت تطبيق سر الفلاح على هاتفك بنجاح ✓');
+      });
+
+      if (isIOS && !isStandalone) {
+        if ($('btnInstallApp')) $('btnInstallApp').style.display = 'inline-flex';
+        if ($('installBanner')) {
+          $('installBannerHint').textContent = 'أضف التطبيق لشاشتك الرئيسية عبر Safari للعمل بدون إنترنت';
+          $('btnInstallBannerAction').textContent = 'طريقة التثبيت';
+          $('installBanner').classList.add('show');
+        }
+      }
+
+      async function handleInstallClick() {
+        if (deferredInstallPrompt) {
+          deferredInstallPrompt.prompt();
+          try { await deferredInstallPrompt.userChoice; } catch (e) {}
+          deferredInstallPrompt = null;
+          if ($('installBanner')) $('installBanner').classList.remove('show');
+        } else if (isIOS) {
+          openModal('modalIOSInstall');
+        }
+      }
+      if ($('btnInstallApp')) $('btnInstallApp').addEventListener('click', handleInstallClick);
+      if ($('btnInstallBannerAction')) $('btnInstallBannerAction').addEventListener('click', handleInstallClick);
+      if ($('btnDismissInstall')) $('btnDismissInstall').addEventListener('click', () => $('installBanner').classList.remove('show'));
+
+      // Feedstocks Database
+      const FEEDSTOCKS = {
+        cow_manure:           { group: 'مخلفات حيوانية (نيتروجينية)', name: 'روث أبقار طازج',               m: 78.0, c: 45.0, n: 2.50, rho: 950 },
+        poultry_litter:       { group: 'مخلفات حيوانية (نيتروجينية)', name: 'زرق دواجن',                    m: 32.0, c: 38.0, n: 4.00, rho: 620 },
+        sheep_manure:         { group: 'مخلفات حيوانية (نيتروجينية)', name: 'روث أغنام',                    m: 65.0, c: 42.0, n: 2.80, rho: 780 },
+        horse_manure_bedding: { group: 'مخلفات حيوانية (نيتروجينية)', name: 'روث خيول مع فرشة (تبن/نشارة)', m: 63.0, c: 45.0, n: 1.10, rho: 450 },
+
+        olive_pomace_wet:     { group: 'مخلفات مغاربية وحقلية',       name: 'تفل زيتون رطب (عصر مرحلتين)',  m: 56.8, c: 52.0, n: 1.40, rho: 680 },
+        olive_pomace_dry:     { group: 'مخلفات مغاربية وحقلية',       name: 'تفل/قشور زيتون جافة (2A-1)',   m: 9.0,  c: 44.5, n: 1.35, rho: 450 },
+        date_palm_waste:      { group: 'مخلفات مغاربية وحقلية',       name: 'سعف ومخلفات نخيل مفرومة',      m: 20.0, c: 50.3, n: 0.87, rho: 150 },
+        fruit_tree_prunings:  { group: 'مخلفات مغاربية وحقلية',       name: 'مخلفات تقليم أشجار مثمرة',     m: 25.0, c: 48.0, n: 0.90, rho: 255 },
+        market_veg_fruit:     { group: 'مخلفات مغاربية وحقلية',       name: 'مخلفات أسواق خضر وفواكه',      m: 85.0, c: 42.0, n: 2.60, rho: 750 },
+        green_waste:          { group: 'مخلفات مغاربية وحقلية',       name: 'مخلفات خضراء (أعشاب)',         m: 62.0, c: 40.0, n: 2.00, rho: 420 },
+
+        wheat_straw:          { group: 'عوامل تكتل (كربونية)',        name: 'تبن قمح',                      m: 12.0, c: 48.0, n: 0.60, rho: 130 },
+        sawdust:              { group: 'عوامل تكتل (كربونية)',        name: 'نشارة خشب',                    m: 35.0, c: 51.0, n: 0.15, rho: 240 },
+        wood_chips:           { group: 'عوامل تكتل (كربونية)',        name: 'رقائق خشب',                    m: 25.0, c: 50.0, n: 0.40, rho: 220 }
+      };
+
+      function populateSelect(selectId, defaultKey) {
+        const sel = $(selectId);
+        if (!sel) return;
+        const groups = {};
+        Object.entries(FEEDSTOCKS).forEach(([key, item]) => {
+          if (!groups[item.group]) groups[item.group] = [];
+          groups[item.group].push({ key, ...item });
+        });
+        sel.innerHTML = '';
+        Object.entries(groups).forEach(([gName, items]) => {
+          const og = document.createElement('optgroup');
+          og.label = gName;
+          items.forEach((it) => {
+            const opt = document.createElement('option');
+            opt.value = it.key;
+            opt.textContent = it.name;
+            if (it.key === defaultKey) opt.selected = true;
+            og.appendChild(opt);
+          });
+          sel.appendChild(og);
+        });
+      }
+
+      populateSelect('presetA', 'cow_manure');
+      populateSelect('presetB', 'wheat_straw');
+      populateSelect('presetC', 'wood_chips');
+
+      let autoSync = true;
+      let lastWbFromM = 375;
+      let lastWbFromCN = 250;
+      let latestVmix = 3.94;
+      let latestSnapshot = {};
+      let compareSelection = [];
+
+      function setAutoSyncState(enabled) {
+        autoSync = !!enabled;
+        $('syncDot').className = autoSync ? 'status-dot' : 'status-dot amber';
+        $('syncLabel').textContent = `الربط التلقائي: ${autoSync ? 'مفعّل' : 'يدوي'}`;
+        $('vDaily').readOnly = autoSync;
+        $('aTotalRunoff').readOnly = autoSync;
+        $('badgeSyncVdaily').textContent = autoSync ? 'مرتبط تلقائياً' : 'إدخال يدوي';
+        $('badgeSyncVdaily').className = autoSync ? 'badge badge-emerald' : 'badge badge-amber';
+      }
+
+      document.querySelectorAll('.bnav-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.bnav-btn').forEach((b) => {
+            b.classList.remove('active');
+            b.setAttribute('aria-selected', 'false');
+          });
+          document.querySelectorAll('.module-panel').forEach((p) => p.classList.remove('active'));
+          btn.classList.add('active');
+          btn.setAttribute('aria-selected', 'true');
+          const panel = $(btn.dataset.tab);
+          if (panel) panel.classList.add('active');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+      });
+
+      document.querySelectorAll('.fs-expand-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const drawer = $(btn.dataset.drawer);
+          if (!drawer) return;
+          const isOpen = drawer.classList.toggle('open');
+          const chev = btn.querySelector('.ltr:last-child');
+          if (chev) chev.textContent = isOpen ? '▲' : '▼';
+        });
+      });
+
+      document.querySelectorAll('.step-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const target = $(btn.dataset.target);
+          if (!target) return;
+          const delta = parseFloat(btn.dataset.delta) || 0;
+          const curr = parseFloat(target.value) || 0;
+          target.value = Math.max(0, curr + delta);
+          recalculateAll();
+        });
+      });
+
+      function applyFeedstockPreset(slot, key) {
+        const item = FEEDSTOCKS[key];
+        if (!item) return;
+        $(`m${slot}`).value = item.m;
+        $(`c${slot}`).value = item.c;
+        $(`n${slot}`).value = item.n;
+        $(`rho${slot}`).value = item.rho;
+        recalculateAll();
+      }
+      $('presetA').addEventListener('change', (e) => applyFeedstockPreset('a', e.target.value));
+      $('presetB').addEventListener('change', (e) => applyFeedstockPreset('b', e.target.value));
+      $('presetC').addEventListener('change', (e) => applyFeedstockPreset('c', e.target.value));
+
+      $('toggleMatC').addEventListener('change', (e) => {
+        const enabled = e.target.checked;
+        $('cardMatC').style.display = enabled ? 'block' : 'none';
+        if (enabled && num('wc') === 0) $('wc').value = 100;
+        recalculateAll();
+      });
+
+      function updateVsHelper() {
+        const vs = Math.max(0, Math.min(100, num('vsHelperInput', 81)));
+        $('vsHelperOutput').textContent = `%C = ${fmt(vs / 1.8, 2)}%`;
+      }
+      $('vsHelperInput').addEventListener('input', updateVsHelper);
+      $('btnApplyVsA').addEventListener('click', () => {
+        const cEst = Math.max(0, Math.min(100, num('vsHelperInput', 81))) / 1.8;
+        $('ca').value = cEst.toFixed(2);
+        recalculateAll();
+        showToast(`تم تطبيق %C = ${fmt(cEst, 2)}% على المادة A`);
+      });
+      $('btnApplyVsB').addEventListener('click', () => {
+        const cEst = Math.max(0, Math.min(100, num('vsHelperInput', 81))) / 1.8;
+        $('cb').value = cEst.toFixed(2);
+        recalculateAll();
+        showToast(`تم تطبيق %C = ${fmt(cEst, 2)}% على المادة B`);
+      });
+
+      $('btnApplyWbM').addEventListener('click', () => {
+        if (Number.isFinite(lastWbFromM) && lastWbFromM >= 0) {
+          $('wb').value = lastWbFromM.toFixed(1);
+          recalculateAll();
+          showToast(`تم ضبط وزن المادة B إلى ${fmt(lastWbFromM, 1)} kg لتحقيق الرطوبة المستهدفة`);
+        } else {
+          showToast('لا يمكن تطبيق الوزن: الرطوبة المستهدفة خارج النطاق الممكن للمادتين');
+        }
+      });
+
+      $('btnApplyWbCN').addEventListener('click', () => {
+        if (Number.isFinite(lastWbFromCN) && lastWbFromCN >= 0) {
+          $('wb').value = lastWbFromCN.toFixed(1);
+          recalculateAll();
+          showToast(`تم ضبط وزن المادة B إلى ${fmt(lastWbFromCN, 1)} kg لتحقيق نسبة C:N المستهدفة`);
+        } else {
+          showToast('لا يمكن تطبيق الوزن: نسبة C:N المستهدفة خارج النطاق الممكن');
+        }
+      });
+
+      $('btnImportVmix').addEventListener('click', () => {
+        $('vDaily').value = latestVmix.toFixed(2);
+        recalculateAll();
+        showToast(`تم استيراد الحجم اليومي ${fmt(latestVmix, 2)} m³`);
+      });
+
+      $('btnToggleSync').addEventListener('click', () => {
+        setAutoSyncState(!autoSync);
+        recalculateAll();
+        showToast(autoSync ? 'تم تفعيل الربط التلقائي بين المراحل' : 'تم التحويل إلى الإدخال اليدوي المستقل');
+      });
+
+      $('btnLoadBenchmark').addEventListener('click', () => {
+        setAutoSyncState(true);
+        $('presetA').value = 'cow_manure';
+        $('wa').value = 1000; $('ma').value = 78; $('ca').value = 45; $('na').value = 2.5; $('rhoa').value = 950;
+        $('presetB').value = 'wheat_straw';
+        $('wb').value = 375; $('mb').value = 12; $('cb').value = 48; $('nb').value = 0.6; $('rhob').value = 130;
+        $('toggleMatC').checked = false;
+        $('cardMatC').style.display = 'none';
+        $('wc').value = 0;
+        $('targetM').value = 60;
+        $('targetCN').value = 30;
+
+        $('windrowShape').value = 'parabolic';
+        $('wBase').value = 3.0; $('wTop').value = 1.2; $('hWindrow').value = 1.5;
+        $('sAisle').value = 3.0; $('fApron').value = 20; $('tActive').value = 30;
+        $('tCuring').value = 45; $('fShrink').value = 40; $('hCuring').value = 2.0;
+
+        $('cnValue').value = 94; $('rainUnit').value = 'in'; $('rainUnitBadge').textContent = 'in'; $('precipP').value = 3.0;
+        $('vs1Stability').value = 82; $('vs2Stability').value = 64;
+
+        $('togglePsychroCalc').checked = false;
+        $('psychroTempFields').style.display = 'none';
+        $('wIn').readOnly = false; $('wOut').readOnly = false; $('hIn').readOnly = false; $('hOut').readOnly = false;
+        $('wBatch').value = 10000; $('m1Batch').value = 60; $('m2Batch').value = 45;
+        $('vsBatch').value = 80; $('bvsFrac').value = 50; $('tAeration').value = 21;
+        $('wIn').value = 0.012; $('wOut').value = 0.115; $('hIn').value = 55.5; $('hOut').value = 355.5;
+        $('kO2').value = 1.5; $('etaO2').value = 0.10; $('hVs').value = 17500;
+        $('fLoss').value = 15; $('fPeak').value = 2.5; $('rhoAir').value = 1.20;
+        $('dOrifice').value = 12; $('cdOrifice').value = 0.61; $('dpOrifice').value = 250;
+        $('dpTotal').value = 1250; $('etaBlower').value = 0.65;
+
+        recalculateAll();
+        showToast('تم تحميل المثال المرجعي المحلول (USDA NEH 637)');
+      });
+
+      $('rainUnit').addEventListener('change', (e) => {
+        const u = e.target.value;
+        $('rainUnitBadge').textContent = u;
+        if (u === 'mm') $('precipP').value = (Math.max(0, num('precipP', 3.0)) * 25.4).toFixed(1);
+        else $('precipP').value = (Math.max(0, num('precipP', 76.2)) / 25.4).toFixed(2);
+        recalculateAll();
+      });
+
+      $('togglePsychroCalc').addEventListener('change', (e) => {
+        const autoP = e.target.checked;
+        $('psychroTempFields').style.display = autoP ? 'grid' : 'none';
+        $('wIn').readOnly = autoP; $('wOut').readOnly = autoP;
+        $('hIn').readOnly = autoP; $('hOut').readOnly = autoP;
+        recalculateAll();
+      });
+
+      function calcPsychrometrics(T_c, RH_pct) {
+        const P_atm = 101.325;
+        const P_ws = 0.61078 * Math.exp((17.27 * T_c) / (T_c + 237.3));
+        const P_w = (Math.min(100, Math.max(0, RH_pct)) / 100) * P_ws;
+        const W = 0.62198 * P_w / Math.max(1, P_atm - P_w);
+        const h = 1.006 * T_c + W * (2501 + 1.86 * T_c);
+        return { W, h };
+      }
+
+      function setAlert(id, msg) {
+        const el = $(id);
+        if (!el) return;
+        if (msg) { el.innerHTML = msg; el.classList.add('show'); }
+        else { el.innerHTML = ''; el.classList.remove('show'); }
+      }
+
+      function recalculateAll() {
+        const rawWa = num('wa', 0), rawWb = num('wb', 0), rawWc = num('wc', 0);
+        const useC = $('toggleMatC').checked;
+        const hasNegWeight = rawWa < 0 || rawWb < 0 || (useC && rawWc < 0);
+
+        const wa = Math.max(0, rawWa);
+        const ma = Math.min(0.99, Math.max(0, num('ma', 78) / 100));
+        const ca = Math.min(1, Math.max(0, num('ca', 45) / 100));
+        const na = Math.min(0.5, Math.max(0.0001, num('na', 2.5) / 100));
+        const rhoa = Math.max(10, num('rhoa', 950));
+
+        const wb = Math.max(0, rawWb);
+        const mb = Math.min(0.99, Math.max(0, num('mb', 12) / 100));
+        const cb = Math.min(1, Math.max(0, num('cb', 48) / 100));
+        const nb = Math.min(0.5, Math.max(0.0001, num('nb', 0.6) / 100));
+        const rhob = Math.max(10, num('rhob', 130));
+
+        const wc = useC ? Math.max(0, rawWc) : 0;
+        const mc = Math.min(0.99, Math.max(0, num('mc', 25) / 100));
+        const cc = Math.min(1, Math.max(0, num('cc', 50) / 100));
+        const nc = Math.min(0.5, Math.max(0.0001, num('nc', 0.4) / 100));
+        const rhoc = Math.max(10, num('rhoc', 220));
+
+        $('badgeWeightA').textContent = `${fmt(wa, 0)} kg`;
+        $('badgeWeightB').textContent = `${fmt(wb, 0)} kg`;
+        $('badgeWeightC').textContent = `${fmt(wc, 0)} kg`;
+        $('metaSummaryA').innerHTML = `رطوبة <span class="ltr">${fmt(ma * 100, 1)}%</span> • <span class="ltr">C:N = ${fmt(ca / na, 1)}:1</span>`;
+        $('metaSummaryB').innerHTML = `رطوبة <span class="ltr">${fmt(mb * 100, 1)}%</span> • <span class="ltr">C:N = ${fmt(cb / nb, 1)}:1</span>`;
+        $('metaSummaryC').innerHTML = `رطوبة <span class="ltr">${fmt(mc * 100, 1)}%</span> • <span class="ltr">C:N = ${fmt(cc / nc, 1)}:1</span>`;
+
+        const wTotal = wa + wb + wc;
+        const waterTotal = (wa * ma) + (wb * mb) + (wc * mc);
+
+        if (hasNegWeight) setAlert('alertMixGeneral', 'تنبيه: تم اكتشاف وزن سالب وتم اعتباره صفراً تلقائياً لحماية الحسابات.');
+        else if (wTotal <= 0) setAlert('alertMixGeneral', 'يرجى إدخال وزن موجب (أكبر من 0 كغ) لإحدى المواد على الأقل.');
+        else setAlert('alertMixGeneral', '');
+
+        const M_mix = wTotal > 0 ? waterTotal / wTotal : 0;
+        const M_pct = M_mix * 100;
+
+        const dryA = wa * (1 - ma), dryB = wb * (1 - mb), dryC = wc * (1 - mc);
+        const totalC = (dryA * ca) + (dryB * cb) + (dryC * cc);
+        const totalN = (dryA * na) + (dryB * nb) + (dryC * nc);
+        const CN_mix = totalN > 1e-9 ? totalC / totalN : 0;
+
+        const M_target = Math.min(0.95, Math.max(0.05, num('targetM', 60) / 100));
+        const denomM = M_target - mb;
+        const numM = (wa * (ma - M_target)) + (wc * (mc - M_target));
+        let Wb_M = NaN, err23 = '';
+        if (Math.abs(denomM) < 1e-6) {
+          err23 = 'رطوبة المادة B تطابق الرطوبة المستهدفة تماماً؛ لا يمكن القسمة على الصفر.';
+        } else {
+          Wb_M = numM / denomM;
+          if (Wb_M < 0) err23 = `الرطوبة المستهدفة (<span class="ltr">${fmt(M_target * 100, 1)}%</span>) خارج النطاق الممكن بين المواد الحالية.`;
+        }
+        lastWbFromM = Wb_M;
+        if (useC && wc > 0) {
+          $('formula23').innerHTML = 'W<sub>b,M</sub> = [W<sub>a</sub>(M<sub>a</sub> - M<sub>t</sub>) + W<sub>c</sub>(M<sub>c</sub> - M<sub>t</sub>)] / (M<sub>t</sub> - M<sub>b</sub>)';
+          setAlert('alert23C', `دعم المادة الثالثة (C): تم إدماج <span class="ltr">${fmt(wc, 0)} kg</span> تلقائياً في موازنة الرطوبة.`);
+        } else {
+          $('formula23').innerHTML = 'W<sub>b,M</sub> = W<sub>a</sub> &times; (M<sub>a</sub> - M<sub>target</sub>) / (M<sub>target</sub> - M<sub>b</sub>)';
+          setAlert('alert23C', '');
+        }
+        setAlert('alert23Err', err23);
+
+        const R_target = Math.max(1, num('targetCN', 30));
+        const numCN = (wa * (1 - ma) * (R_target * na - ca)) + (wc * (1 - mc) * (R_target * nc - cc));
+        const denCN = (1 - mb) * (cb - R_target * nb);
+        let Wb_CN = NaN, err24 = '';
+        if (Math.abs(denCN) < 1e-8) {
+          err24 = 'نسبة C:N للمادة B تساوي النسبة المستهدفة تماماً؛ اختر مادة كربونية أعلى أو عدّل الهدف.';
+        } else {
+          Wb_CN = numCN / denCN;
+          if (Wb_CN < 0) err24 = `نسبة <span class="ltr">C:N</span> المستهدفة (<span class="ltr">${fmt(R_target, 1)}:1</span>) خارج النطاق الممكن بهذه المكونات.`;
+        }
+        lastWbFromCN = Wb_CN;
+        if (useC && wc > 0) {
+          $('formula24').innerHTML = 'W<sub>b,CN</sub> = [W<sub>a</sub>(1-M<sub>a</sub>)(R&middot;%N<sub>a</sub>-%C<sub>a</sub>) + W<sub>c</sub>(1-M<sub>c</sub>)(R&middot;%N<sub>c</sub>-%C<sub>c</sub>)] / [(1-M<sub>b</sub>)(%C<sub>b</sub>-R&middot;%N<sub>b</sub>)]';
+          setAlert('alert24C', `دعم المادة الثالثة (C): تم احتساب كربون ونيتروجين المادة C ضمن موازنة <span class="ltr">W<sub>b</sub></span>.`);
+        } else {
+          $('formula24').innerHTML = 'W<sub>b,CN</sub> = W<sub>a</sub> &times; [(1 - M<sub>a</sub>)(R&middot;%N<sub>a</sub> - %C<sub>a</sub>)] / [(1 - M<sub>b</sub>)(%C<sub>b</sub> - R&middot;%N<sub>b</sub>)]';
+          setAlert('alert24C', '');
+        }
+        setAlert('alert24Err', err24);
+
+        const V_mix = (wa / rhoa) + (wb / rhob) + (wc / rhoc);
+        latestVmix = V_mix;
+        const rho_mix = V_mix > 1e-9 ? wTotal / V_mix : 0;
+
+        $('hudValM').textContent = `${fmt(M_pct, 1)}%`;
+        $('hudValCN').textContent = `${fmt(CN_mix, 1)}:1`;
+        $('hudValRho').textContent = `${fmt(rho_mix, 1)}`;
+        $('hudValVol').textContent = `${fmt(V_mix, 2)} m³`;
+        $('kpiTotalWeight').textContent = `${fmt(wTotal, 0)} kg`;
+
+        updateHudIndicator('hudDotM', 'hudBarM', M_pct, 50, 65, 100);
+        updateHudIndicator('hudDotCN', 'hudBarCN', CN_mix, 25, 40, 60);
+        updateHudDensity('hudDotRho', 'hudBarRho', rho_mix);
+
+        $('eq21Detail').innerHTML = `<span class="ltr">${fmt(waterTotal, 1)} kg</span> ماء / <span class="ltr">${fmt(wTotal, 0)} kg</span> كلي`;
+        $('res21').textContent = `${fmt(M_pct, 2)} % (${fmt(M_mix, 3)})`;
+        $('eq22Detail').innerHTML = `<span class="ltr">C = ${fmt(totalC, 2)} kg | N = ${fmt(totalN, 2)} kg</span>`;
+        $('res22').textContent = totalN > 1e-9 ? `${fmt(CN_mix, 2)} : 1` : 'غير معرّف (N=0)';
+        $('res23').textContent = (Number.isFinite(Wb_M) && Wb_M >= 0) ? `${fmt(Wb_M, 1)} kg` : 'خارج النطاق';
+        $('res24').textContent = (Number.isFinite(Wb_CN) && Wb_CN >= 0) ? `${fmt(Wb_CN, 1)} kg` : 'خارج النطاق';
+        $('res25').textContent = `${fmt(rho_mix, 2)} kg/m³`;
+        $('res26').textContent = `${fmt(V_mix, 2)} m³`;
+
+        if (rho_mix > 600) {
+          $('boxEq25').className = 'eq-box highlight-rose';
+          $('eq25Sub').innerHTML = '<strong style="color:var(--rose);">تحذير انضغاط: تجاوزت <span class="ltr">600 kg/m³</span> (أضف عامل تكتل خشن)</strong>';
+        } else {
+          $('boxEq25').className = 'eq-box';
+          $('eq25Sub').innerHTML = 'المعيار الهندسي: <span class="ltr">&lt; 600 kg/m³</span> (مسامية حرة مثالية)';
+        }
+
+        if (autoSync) $('vDaily').value = V_mix.toFixed(2);
+        const V_daily = Math.max(0.01, num('vDaily', 3.94));
+        const shape = $('windrowShape').value;
+        const wBase = Math.max(0.1, num('wBase', 3.0));
+        const wTop = Math.max(0.05, num('wTop', 1.2));
+        const hWin = Math.max(0.1, num('hWindrow', 1.5));
+        const sAisle = Math.max(0, num('sAisle', 3.0));
+        const fApron = Math.max(0, num('fApron', 20)) / 100;
+        const tActive = Math.max(1, num('tActive', 30));
+        const tCuring = Math.max(1, num('tCuring', 45));
+        const fShrink = Math.min(0.95, Math.max(0, num('fShrink', 40) / 100));
+        const hCuring = Math.max(0.1, num('hCuring', 2.0));
+
+        $('fieldWTop').style.opacity = shape === 'trapezoidal' ? '1' : '0.5';
+
+        const A_tri = 0.5 * wBase * hWin;
+        const A_par = (2 / 3) * wBase * hWin;
+        const A_trap = ((wBase + wTop) / 2) * hWin;
+        $('res27').textContent = `${fmt(A_tri, 2)} m²`;
+        $('res28').textContent = `${fmt(A_par, 2)} m²`;
+        $('res29').textContent = `${fmt(A_trap, 2)} m²`;
+
+        $('boxEq27').className = shape === 'triangular' ? 'eq-box highlight-emerald' : 'eq-box';
+        $('boxEq28').className = shape === 'parabolic' ? 'eq-box highlight-emerald' : 'eq-box';
+        $('boxEq29').className = shape === 'trapezoidal' ? 'eq-box highlight-emerald' : 'eq-box';
+
+        const A_w = shape === 'triangular' ? A_tri : (shape === 'trapezoidal' ? A_trap : A_par);
+        const V_active = V_daily * tActive;
+        const L_w = A_w > 1e-6 ? V_active / A_w : 0;
+        $('res210Vol').textContent = `${fmt(V_active, 2)} m³`;
+        $('res210').innerHTML = `L<sub>w</sub> = ${fmt(L_w, 2)} m`;
+
+        const netPad = L_w * (wBase + sAisle);
+        const A_pad = netPad * (1 + fApron);
+        $('res211Sub').innerHTML = `صافي المصفوفات والممرات: <span class="ltr">${fmt(netPad, 1)} m²</span>`;
+        $('res211').textContent = `${fmt(A_pad, 2)} m²`;
+
+        const V_curing = V_daily * tCuring * (1 - fShrink);
+        const A_curing = V_curing / hCuring;
+        $('res212Vol').textContent = `${fmt(V_curing, 2)} m³`;
+        $('res212').innerHTML = `A<sub>curing</sub> = ${fmt(A_curing, 2)} m²`;
+
+        const A_total = A_pad + A_curing;
+        $('resTotalArea').textContent = `${fmt(A_total, 2)} m²`;
+        updateWindrowSVG(shape, wBase, wTop, hWin, sAisle, A_w, A_pad, A_curing, A_total);
+
+        if (autoSync) $('aTotalRunoff').value = A_total.toFixed(2);
+        const aTotal = Math.max(0, num('aTotalRunoff', 336.87));
+        const cn = Math.min(100, Math.max(1, num('cnValue', 94)));
+        const S_in = (1000 / cn) - 10;
+        const S_mm = S_in * 25.4;
+
+        const rainUnit = $('rainUnit').value;
+        const pInput = Math.max(0, num('precipP', 3.0));
+        const P_in = rainUnit === 'mm' ? pInput / 25.4 : pInput;
+        const Q_in = P_in > 0.2 * S_in ? Math.pow(P_in - 0.2 * S_in, 2) / (P_in + 0.8 * S_in) : 0;
+        const Q_mm = Q_in * 25.4;
+        const V_runoff = aTotal * (Q_mm / 1000);
+
+        $('resS').textContent = `${fmt(S_in, 3)} in (${fmt(S_mm, 1)} mm)`;
+        $('resQ').textContent = `${fmt(Q_in, 2)} in (${fmt(Q_mm, 1)} mm)`;
+        $('res213').textContent = `${fmt(V_runoff, 2)} m³ (${fmt(V_runoff * 1000, 0)} L)`;
+
+        const rawVs1 = num('vs1Stability', 82), rawVs2 = num('vs2Stability', 64);
+        const vs1 = Math.min(0.999, Math.max(0.001, rawVs1 / 100));
+        const vs2 = Math.min(0.999, Math.max(0.001, rawVs2 / 100));
+        const vsReduction = (1 - ((vs2 * (1 - vs1)) / (vs1 * (1 - vs2)))) * 100;
+
+        setAlert('alert214', rawVs2 > rawVs1 ? 'تنبيه: المواد المتطايرة النهائية (VS2) أكبر من الابتدائية (VS1)؛ يرجى التحقق من التحليل المخبري.' : '');
+        $('res214').textContent = `${fmt(vsReduction, 2)} %`;
+        $('gaugeStability').style.width = `${Math.min(100, Math.max(0, vsReduction))}%`;
+
+        if (vsReduction >= 50) {
+          $('stabilityBadge').innerHTML = 'مستقر بيولوجياً (<span class="ltr">&ge; 50%</span>)';
+          $('stabilityBadge').className = 'badge badge-emerald';
+          $('gaugeStability').style.background = 'var(--emerald)';
+          $('boxEq214').className = 'eq-box highlight-emerald';
+        } else {
+          $('stabilityBadge').innerHTML = 'غير مستقر (<span class="ltr">&lt; 50%</span>)';
+          $('stabilityBadge').className = 'badge badge-amber';
+          $('gaugeStability').style.background = 'var(--amber)';
+          $('boxEq214').className = 'eq-box highlight-amber';
+        }
+
+        const wBatch = Math.max(0, num('wBatch', 10000));
+        const m1 = Math.min(0.98, Math.max(0, num('m1Batch', 60) / 100));
+        const m2 = Math.min(0.98, Math.max(0, num('m2Batch', 45) / 100));
+        const vs1B = Math.min(0.99, Math.max(0, num('vsBatch', 80) / 100));
+        const bvsFrac = Math.min(1, Math.max(0, num('bvsFrac', 50) / 100));
+        const tDays = Math.max(0.1, num('tAeration', 21));
+        const tHours = tDays * 24;
+
+        if ($('togglePsychroCalc').checked) {
+          const inP = calcPsychrometrics(num('tAmb', 25), num('rhAmb', 60));
+          const outP = calcPsychrometrics(num('tExhaust', 55), 100);
+          $('wIn').value = inP.W.toFixed(4); $('hIn').value = inP.h.toFixed(1);
+          $('wOut').value = outP.W.toFixed(4); $('hOut').value = outP.h.toFixed(1);
+        }
+
+        const rawWIn = Math.max(0, num('wIn', 0.012)), rawWOut = num('wOut', 0.115);
+        const rawHIn = num('hIn', 55.5), rawHOut = num('hOut', 355.5);
+        let mod4Warn = '';
+        if (rawWOut <= rawWIn) mod4Warn = 'تنبيه: رطوبة الهواء الخارج (W_out) يجب أن تتجاوز الداخل (W_in)؛ تم تطبيق حد أمان.';
+        else if (rawHOut <= rawHIn) mod4Warn = 'تنبيه: إنثالبي الهواء الخارج (h_out) يجب أن يتجاوز الداخل (h_in)؛ تم تطبيق حد أمان.';
+        setAlert('alertMod4', mod4Warn);
+
+        const wIn = rawWIn, wOut = Math.max(wIn + 0.0001, rawWOut);
+        const hIn = rawHIn, hOut = Math.max(hIn + 0.1, rawHOut);
+        const kO2 = Math.max(0, num('kO2', 1.5)), etaO2 = Math.max(0.005, num('etaO2', 0.10));
+        const hVs = Math.max(0, num('hVs', 17500)), fLoss = Math.min(0.95, Math.max(0, num('fLoss', 15) / 100));
+        const F_peak = Math.max(1, num('fPeak', 2.5)), rhoAir = Math.max(0.1, num('rhoAir', 1.20));
+
+        const M_dry_init = wBatch * (1 - m1);
+        const M_w_init = wBatch * m1;
+        const M_vs_init = M_dry_init * vs1B;
+        const M_BVS = M_vs_init * bvsFrac;
+
+        const M_O2 = kO2 * M_BVS;
+        const Q_air_O2 = M_O2 / (0.232 * rhoAir * etaO2 * tHours);
+        $('eq215Sub').innerHTML = `<span class="ltr">M_BVS = ${fmt(M_BVS, 0)} kg | M_O2 = ${fmt(M_O2, 0)} kg</span>`;
+        $('res215').textContent = `${fmt(Q_air_O2, 2)} m³/h`;
+
+        const M_dry_final = Math.max(0, M_dry_init - M_BVS);
+        const M_w_final = m2 < 0.99 ? M_dry_final * (m2 / (1 - m2)) : 0;
+        const waterRemoved = Math.max(0, M_w_init - M_w_final);
+        const metabolicWater = 0.56 * M_BVS;
+        const M_w_evap = waterRemoved + metabolicWater;
+        $('eq216Sub').innerHTML = `متبخر: <span class="ltr">${fmt(waterRemoved, 0)} kg</span> + أيضي: <span class="ltr">${fmt(metabolicWater, 0)} kg</span>`;
+        $('res216').textContent = `${fmt(M_w_evap, 1)} kg H₂O`;
+
+        const dW = wOut - wIn;
+        const Q_air_moisture = M_w_evap / (rhoAir * dW * tHours);
+        $('eq217Sub').textContent = `${fmt(dW, 4)} kg/kg`;
+        $('res217').textContent = `${fmt(Q_air_moisture, 2)} m³/h`;
+
+        const dH = hOut - hIn;
+        const H_net = hVs * M_BVS * (1 - fLoss);
+        const Q_air_heat = H_net / (rhoAir * dH * tHours);
+
+        const Q_gov_avg = Math.max(Q_air_O2, Q_air_moisture, Q_air_heat);
+        const Q_design_h = Q_gov_avg * F_peak;
+        const Q_design_s = Q_design_h / 3600;
+        const Q_design_cfm = Q_design_h * 0.588578;
+
+        $('res218Heat').textContent = `${fmt(Q_air_heat, 2)} m³/h`;
+        $('res218').innerHTML = `Q<sub>design</sub> = ${fmt(Q_design_h, 1)} m³/h`;
+        $('res218Units').innerHTML = `يكافئ: <span class="ltr">${fmt(Q_design_s, 3)} m³/s</span> | <span class="ltr">${fmt(Q_design_cfm, 1)} cfm</span> (ذروة <span class="ltr">${fmt(F_peak, 1)}&times;</span>)`;
+
+        const maxBar = Math.max(1, Q_gov_avg);
+        $('barO2Text').textContent = `${fmt(Q_air_O2, 1)} m³/h`;
+        $('barMoistText').textContent = `${fmt(Q_air_moisture, 1)} m³/h`;
+        $('barHeatText').textContent = `${fmt(Q_air_heat, 1)} m³/h`;
+        $('barO2').style.width = `${(Q_air_O2 / maxBar) * 100}%`;
+        $('barMoist').style.width = `${(Q_air_moisture / maxBar) * 100}%`;
+        $('barHeat').style.width = `${(Q_air_heat / maxBar) * 100}%`;
+
+        let govName = 'الأكسجين (Eq 2-15)';
+        if (Q_gov_avg === Q_air_heat) govName = 'إزالة الحرارة (Eq 2-18)';
+        else if (Q_gov_avg === Q_air_moisture) govName = 'إزالة الرطوبة (Eq 2-17)';
+        $('governingBadge').textContent = `الحاكم: ${govName}`;
+
+        const dOrifice_m = Math.max(0.001, num('dOrifice', 12) / 1000);
+        const A_o = Math.PI * Math.pow(dOrifice_m / 2, 2);
+        const cdOrifice = Math.max(0.1, num('cdOrifice', 0.61));
+        const dpOrifice = Math.max(0, num('dpOrifice', 250));
+        const Q_orifice_s = cdOrifice * A_o * Math.sqrt((2 * dpOrifice) / rhoAir);
+        const Q_orifice_h = Q_orifice_s * 3600;
+        const N_holes = Q_orifice_h > 1e-6 ? Math.ceil(Q_design_h / Q_orifice_h) : 0;
+
+        const dpTotal = Math.max(0, num('dpTotal', 1250));
+        const etaBlower = Math.max(0.05, num('etaBlower', 0.65));
+        const P_blower_kW = (Q_design_s * dpTotal) / (1000 * etaBlower);
+        const P_blower_hp = P_blower_kW * 1.34102;
+
+        $('eq219Sub').innerHTML = `تدفق الثقب: <span class="ltr">${fmt(Q_orifice_h, 2)} m³/h</span> ← العدد: <strong class="ltr" style="color:var(--text-primary);">${N_holes}</strong> ثقباً`;
+        $('res219').textContent = `${fmt(P_blower_kW, 3)} kW (${fmt(P_blower_hp, 2)} hp)`;
+
+        const shapeNames = { parabolic: 'مكافئ', triangular: 'مثلثي', trapezoidal: 'شبه منحرف' };
+        latestSnapshot = {
+          matAName: FEEDSTOCKS[$('presetA').value]?.name || 'المادة A',
+          matBName: FEEDSTOCKS[$('presetB').value]?.name || 'المادة B',
+          matCName: useC && wc > 0 ? (FEEDSTOCKS[$('presetC').value]?.name || 'المادة C') : null,
+          wa, wb, wc, useC, wTotal,
+          M_pct, CN_mix, rho_mix, V_mix,
+          shapeLabel: shapeNames[shape] || 'مكافئ', wBase, hWin, sAisle,
+          L_w, A_pad, A_curing, A_total,
+          V_runoff, vsReduction,
+          Q_design_h, P_blower_kW, P_blower_hp, N_holes
+        };
+
+        const stM = (M_pct >= 50 && M_pct <= 65) ? { html: 'مطابق (<span class="ltr">50%–65%</span>)', c: 'badge-emerald' } : { html: 'خارج النطاق', c: 'badge-amber' };
+        const stCN = (CN_mix >= 25 && CN_mix <= 40) ? { html: 'مطابق (<span class="ltr">25–40:1</span>)', c: 'badge-emerald' } : { html: 'خارج النطاق', c: 'badge-amber' };
+        const stRho = (rho_mix > 0 && rho_mix < 600) ? { html: 'مطابق (<span class="ltr">&lt; 600</span>)', c: 'badge-emerald' } : { html: 'تحذير انضغاط', c: 'badge-rose' };
+        const stVS = (vsReduction >= 50) ? { html: 'مستقر (<span class="ltr">&ge; 50%</span>)', c: 'badge-emerald' } : { html: 'غير مستقر', c: 'badge-amber' };
+
+        renderAuditTable([
+          { id: '(2-1)',  sec: '637.0202',       name: 'المحتوى الرطوبي للخليط (M)',             formula: 'M = Σ(Wi × Mi) / ΣWi',                                    val: `${fmt(M_pct, 2)} %`,                           status: stM },
+          { id: '(2-2)',  sec: '637.0202',       name: 'نسبة الكربون للنيتروجين (C:N)',          formula: 'C:N = Σ[Wi(1-Mi)%Ci] / Σ[Wi(1-Mi)%Ni]',                   val: `${fmt(CN_mix, 2)} : 1`,                        status: stCN },
+          { id: '(2-3)',  sec: '637.0202',       name: 'وزن عامل التكتل للرطوبة (Wb,M)',         formula: 'Wb = Wa(Ma - Mt) / (Mt - Mb)',                            val: Number.isFinite(Wb_M) && Wb_M >= 0 ? `${fmt(Wb_M, 1)} kg` : 'خارج النطاق', status: { html: useC && wc > 0 ? 'مُحدّث بـ C' : 'موازنة رطوبة', c: 'badge-cyan' } },
+          { id: '(2-4)',  sec: '637.0202',       name: 'وزن عامل التكتل لـ C:N (Wb,CN)',         formula: 'Wb = Wa[(1-Ma)(R·%Na-%Ca)] / [(1-Mb)(%Cb-R·%Nb)]',        val: Number.isFinite(Wb_CN) && Wb_CN >= 0 ? `${fmt(Wb_CN, 1)} kg` : 'خارج النطاق', status: { html: useC && wc > 0 ? 'مُحدّث بـ C' : 'موازنة C:N', c: 'badge-cyan' } },
+          { id: '(2-5)',  sec: '637.0202',       name: 'الكثافة الظاهرية للخليط (ρ_mix)',        formula: 'ρ_mix = ΣWi / Σ(Wi / ρi)',                                val: `${fmt(rho_mix, 2)} kg/m³`,                     status: stRho },
+          { id: '(2-6)',  sec: '637.0202',       name: 'الحجم الكلي للخليط (V_mix)',             formula: 'V_mix = W_total / ρ_mix = Σ(Wi / ρi)',                    val: `${fmt(V_mix, 2)} m³`,                          status: { html: 'مُرحّل للمرحلة 2', c: 'badge-emerald' } },
+          { id: '(2-7)',  sec: '637.0210(h)',    name: 'مقطع المصفوفة المثلثية (A_tri)',         formula: 'A_tri = 0.5 × w × h',                                     val: `${fmt(A_tri, 2)} m²`,                          status: { html: shape === 'triangular' ? 'المختار' : 'مرجعي', c: shape === 'triangular' ? 'badge-emerald' : 'badge-cyan' } },
+          { id: '(2-8)',  sec: '637.0210(h)',    name: 'مقطع المصفوفة المكافئة (A_par)',         formula: 'A_par = (2/3) × w × h',                                   val: `${fmt(A_par, 2)} m²`,                          status: { html: shape === 'parabolic' ? 'المختار' : 'مرجعي', c: shape === 'parabolic' ? 'badge-emerald' : 'badge-cyan' } },
+          { id: '(2-9)',  sec: '637.0210(h)',    name: 'مقطع شبه المنحرف (A_trap)',              formula: 'A_trap = ((wb + wt) / 2) × h',                            val: `${fmt(A_trap, 2)} m²`,                         status: { html: shape === 'trapezoidal' ? 'المختار' : 'مرجعي', c: shape === 'trapezoidal' ? 'badge-emerald' : 'badge-cyan' } },
+          { id: '(2-10)', sec: '637.0210(h)',    name: 'الطول الكلي للمصفوفات (Lw)',             formula: 'Lw = (V_daily × t_active) / Aw',                          val: `${fmt(L_w, 2)} m (V=${fmt(V_active, 1)} m³)`,  status: { html: 'محسوب', c: 'badge-emerald' } },
+          { id: '(2-11)', sec: '637.0210(h)',    name: 'مساحة أرضية التسميد النشط (A_pad)',      formula: 'A_pad = [Lw × (w + s)] × (1 + f_apron)',                  val: `${fmt(A_pad, 2)} m²`,                          status: { html: 'شامل الممرات', c: 'badge-emerald' } },
+          { id: '(2-12)', sec: '637.0210(h)',    name: 'مساحة ساحة الإنضاج (A_curing)',          formula: 'V_cur = V_daily·t_cur·(1-f_shrink); A_cur = V_cur/h_cur', val: `${fmt(A_curing, 2)} m² (A_tot=${fmt(A_total, 2)})`, status: { html: 'مُرحّل للمرحلة 3', c: 'badge-emerald' } },
+          { id: '(2-13)', sec: '637.0210(h)(1)', name: 'الجريان السطحي وحوض التجميع (SCS-CN)',   formula: 'Q = (P - 0.2S)² / (P + 0.8S); V_run = A_tot × Q',         val: `${fmt(V_runoff, 2)} m³ (Q=${fmt(Q_in, 2)} in)`, status: { html: '<span class="ltr">SCS-CN</span>', c: 'badge-emerald' } },
+          { id: '(2-14)', sec: '637.0209(h)',    name: 'تحلل المواد المتطايرة الحقيقي (%VS)',    formula: '%VS_red = [1 - (VS2(1-VS1))/(VS1(1-VS2))] × 100',         val: `${fmt(vsReduction, 2)} %`,                     status: stVS },
+          { id: '(2-15)', sec: '637.0208*',      name: 'تدفق الأكسجين الستوكيومتري (Q_air,O2)',  formula: 'Q_O2 = (k_O2 × M_BVS) / (0.232 × ρ_air × η_O2 × t)',      val: `${fmt(Q_air_O2, 2)} m³/h`,                     status: { html: Q_gov_avg === Q_air_O2 ? 'الحاكم' : 'ثانوي', c: Q_gov_avg === Q_air_O2 ? 'badge-amber' : 'badge-cyan' } },
+          { id: '(2-16)', sec: '637.0208*',      name: 'الماء المتبخر والأيضي 0.56 (M_w,evap)',  formula: 'M_w,evap = (M_w,init - M_w,final) + 0.56 × M_BVS',        val: `${fmt(M_w_evap, 1)} kg H₂O`,                   status: { html: 'شامل الأيضي', c: 'badge-emerald' } },
+          { id: '(2-17)', sec: '637.0208*',      name: 'تدفق إزالة الرطوبة (Q_air,moisture)',    formula: 'Q_moist = M_w,evap / [ρ_air × (Wout - Win) × t]',         val: `${fmt(Q_air_moisture, 2)} m³/h`,               status: { html: Q_gov_avg === Q_air_moisture ? 'الحاكم' : 'ثانوي', c: Q_gov_avg === Q_air_moisture ? 'badge-amber' : 'badge-cyan' } },
+          { id: '(2-18)', sec: '637.0208*',      name: 'تدفق الحرارة والتدفق التصميمي الحاكم',   formula: 'Q_design = max(Q_O2, Q_moist, Q_heat) × F_peak',          val: `${fmt(Q_design_h, 1)} m³/h (${fmt(Q_design_cfm, 0)} cfm)`, status: { html: `ذروة <span class="ltr">&times;${fmt(F_peak, 1)}</span>`, c: 'badge-amber' } },
+          { id: '(2-19)', sec: '637.0208*',      name: 'تدفق الفتحات وقدرة المنفاخ (P_blower)',  formula: 'P_blower = (Q_design × ΔP_total) / (1000 × η_blower)',    val: `${fmt(P_blower_kW, 3)} kW (${N_holes} ثقباً)`, status: { html: '<span class="ltr">Haug / Rynk</span>', c: 'badge-emerald' } }
+        ]);
+      }
+
+      function updateHudIndicator(dotId, barId, val, minOpt, maxOpt, maxScale) {
+        const dot = $(dotId), bar = $(barId);
+        if (!dot || !bar) return;
+        bar.style.width = `${Math.min(100, Math.max(0, (val / maxScale) * 100))}%`;
+        if (val >= minOpt && val <= maxOpt) { dot.className = 'status-dot'; bar.style.background = 'var(--emerald)'; }
+        else if (val >= minOpt * 0.8 && val <= maxOpt * 1.2) { dot.className = 'status-dot amber'; bar.style.background = 'var(--amber)'; }
+        else { dot.className = 'status-dot rose'; bar.style.background = 'var(--rose)'; }
+      }
+
+      function updateHudDensity(dotId, barId, rho) {
+        const dot = $(dotId), bar = $(barId);
+        if (!dot || !bar) return;
+        bar.style.width = `${Math.min(100, Math.max(0, (rho / 800) * 100))}%`;
+        if (rho > 0 && rho < 550) { dot.className = 'status-dot'; bar.style.background = 'var(--emerald)'; }
+        else if (rho <= 600) { dot.className = 'status-dot amber'; bar.style.background = 'var(--amber)'; }
+        else { dot.className = 'status-dot rose'; bar.style.background = 'var(--rose)'; }
+      }
+
+      function updateWindrowSVG(shape, wBase, wTop, hWin, sAisle, A_w, A_pad, A_curing, A_total) {
+        const path = $('svgProfilePath'), hLine = $('svgHeightLine'), hText = $('svgHeightText'), wText = $('svgWidthText');
+        const peakY = Math.max(24, Math.min(110, 142 - (hWin / Math.max(1.5, wBase)) * 120));
+        if (shape === 'triangular') path.setAttribute('d', `M 70 142 L 170 ${peakY} L 270 142 Z`);
+        else if (shape === 'trapezoidal') {
+          const halfTop = Math.min(90, Math.max(18, (wTop / wBase) * 100));
+          path.setAttribute('d', `M 70 142 L ${170 - halfTop} ${peakY} L ${170 + halfTop} ${peakY} L 270 142 Z`);
+        } else {
+          const ctrlY = Math.max(10, 2 * peakY - 142);
+          path.setAttribute('d', `M 70 142 Q 170 ${ctrlY} 270 142 Z`);
+        }
+        hLine.setAttribute('y1', peakY);
+        hText.setAttribute('y', (peakY + 142) / 2 + 4);
+        hText.textContent = `h = ${fmt(hWin, 2)}m`;
+        wText.textContent = `w = ${fmt(wBase, 2)}m | s = ${fmt(sAisle, 2)}m`;
+        $('svgAreaLabel').textContent = `Aw = ${fmt(A_w, 2)} m²`;
+        $('svgSummaryLabel').textContent = `${fmt(A_total, 1)} m²`;
+        $('svgActiveLabel').textContent = `A_pad: ${fmt(A_pad, 1)} m²`;
+        $('svgCuringLabel').textContent = `${fmt(A_curing, 1)} m²`;
+        $('svgTotalFootprintText').textContent = `Total = ${fmt(A_total, 2)} m²`;
+      }
+
+      function renderAuditTable(rows) {
+        const tbody = $('auditTableBody');
+        if (!tbody) return;
+        tbody.innerHTML = rows.map((r) => `
+          <tr>
+            <td><span class="eq-id">${r.id}</span></td>
+            <td><span class="ltr" style="font-size:0.74rem; color:var(--cyan);">${r.sec}</span></td>
+            <td style="font-weight:700;">${r.name}</td>
+            <td><span class="ltr" style="font-size:0.72rem; color:var(--text-secondary);">${r.formula}</span></td>
+            <td><strong class="ltr" style="color:var(--emerald);">${r.val}</strong></td>
+            <td><span class="badge ${r.status.c}">${r.status.html}</span></td>
+          </tr>
+        `).join('');
+      }
+
+      function loadRecipes() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          const parsed = raw ? JSON.parse(raw) : [];
+          return Array.isArray(parsed) ? parsed : [];
+        } catch (e) { return []; }
+      }
+
+      function saveRecipes(list) {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(list)); }
+        catch (e) { showToast('تعذر الحفظ الدائم في ذاكرة المتصفح.'); }
+        updateSavedBadge(list.length);
+      }
+
+      function updateSavedBadge(count) {
+        const b = $('savedCountBadge');
+        if (b) b.textContent = String(count);
+      }
+
+      function collectAllInputs() {
+        const ids = [
+          'presetA','wa','ma','ca','na','rhoa',
+          'presetB','wb','mb','cb','nb','rhob',
+          'presetC','wc','mc','cc','nc','rhoc',
+          'targetM','targetCN','vDaily','windrowShape','wBase','wTop','hWindrow',
+          'sAisle','fApron','tActive','tCuring','fShrink','hCuring',
+          'cnValue','rainUnit','precipP','vs1Stability','vs2Stability',
+          'wBatch','m1Batch','m2Batch','vsBatch','bvsFrac','tAeration',
+          'wIn','wOut','hIn','hOut','kO2','etaO2','hVs','fLoss','fPeak','rhoAir',
+          'dOrifice','cdOrifice','dpOrifice','dpTotal','etaBlower'
+        ];
+        const data = { useC: $('toggleMatC').checked, autoSync };
+        ids.forEach((id) => { if ($(id)) data[id] = $(id).value; });
+        return data;
+      }
+
+      function restoreInputs(data) {
+        if (!data) return;
+        setAutoSyncState(typeof data.autoSync === 'boolean' ? data.autoSync : true);
+        $('toggleMatC').checked = !!data.useC;
+        $('cardMatC').style.display = data.useC ? 'block' : 'none';
+        Object.entries(data).forEach(([k, v]) => {
+          if (k !== 'useC' && k !== 'autoSync' && $(k)) $(k).value = v;
+        });
+        $('rainUnitBadge').textContent = $('rainUnit').value;
+        recalculateAll();
+      }
+
+      function renderRecipesModal() {
+        const list = loadRecipes();
+        updateSavedBadge(list.length);
+        const container = $('savedRecipesList');
+        if (!list.length) {
+          container.innerHTML = '<p style="font-size:0.82rem; color:var(--text-muted); text-align:center; padding:1rem 0;">لا توجد وصفات محفوظة بعد. احفظ خلطتك الحالية للرجوع إليها في المزرعة بدون إنترنت.</p>';
+          $('comparePanel').style.display = 'none';
+          return;
+        }
+
+        container.innerHTML = list.map((rec) => {
+          const isCmp = compareSelection.includes(rec.id);
+          const safeName = escapeHtml(rec.name || 'وصفة بدون اسم');
+          const safeDate = escapeHtml(rec.date || '');
+          const safeId = escapeHtml(rec.id || '');
+          return `
+            <div class="recipe-item">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:0.4rem;">
+                <div>
+                  <strong style="font-size:0.86rem;">${safeName}</strong>
+                  <div style="font-size:0.72rem; color:var(--text-muted);"><span class="ltr">${safeDate}</span></div>
+                </div>
+                <span class="badge badge-emerald ltr">${fmt(rec.summary.M_pct, 1)}% | ${fmt(rec.summary.CN_mix, 1)}:1</span>
+              </div>
+              <div style="font-size:0.75rem; color:var(--text-secondary);">
+                الحجم: <span class="ltr">${fmt(rec.summary.V_mix, 2)} m³</span> • المساحة: <span class="ltr">${fmt(rec.summary.A_total, 1)} m²</span> • التدفق: <span class="ltr">${fmt(rec.summary.Q_design_h, 1)} m³/h</span>
+              </div>
+              <div style="display:flex; gap:0.4rem; flex-wrap:wrap;">
+                <button type="button" class="btn btn-sm btn-cyan" data-load-rec="${safeId}">تحميل</button>
+                <button type="button" class="btn btn-sm ${isCmp ? 'btn-amber' : ''}" data-cmp-rec="${safeId}">${isCmp ? 'مُحدد للمقارنة ✓' : 'مقارنة'}</button>
+                <button type="button" class="btn btn-sm btn-rose" data-del-rec="${safeId}">حذف</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        container.querySelectorAll('[data-load-rec]').forEach((b) => {
+          b.addEventListener('click', () => {
+            const rec = loadRecipes().find((r) => r.id === b.dataset.loadRec);
+            if (rec) { restoreInputs(rec.inputs); closeModal('modalRecipes'); showToast(`تم تحميل وصفة «${rec.name}»`); }
+          });
+        });
+
+        container.querySelectorAll('[data-del-rec]').forEach((b) => {
+          b.addEventListener('click', () => {
+            const updated = loadRecipes().filter((r) => r.id !== b.dataset.delRec);
+            compareSelection = compareSelection.filter((id) => id !== b.dataset.delRec);
+            saveRecipes(updated);
+            renderRecipesModal();
+            showToast('تم حذف الوصفة');
+          });
+        });
+
+        container.querySelectorAll('[data-cmp-rec]').forEach((b) => {
+          b.addEventListener('click', () => {
+            const id = b.dataset.cmpRec;
+            if (compareSelection.includes(id)) compareSelection = compareSelection.filter((x) => x !== id);
+            else { if (compareSelection.length >= 2) compareSelection.shift(); compareSelection.push(id); }
+            renderRecipesModal();
+          });
+        });
+
+        if (compareSelection.length === 2) {
+          const r1 = list.find((r) => r.id === compareSelection[0]);
+          const r2 = list.find((r) => r.id === compareSelection[1]);
+          if (r1 && r2) {
+            $('comparePanel').style.display = 'block';
+            $('cmpTitle1').textContent = r1.name;
+            $('cmpTitle2').textContent = r2.name;
+            $('cmpBody').innerHTML = `
+              <tr><td>الرطوبة (M)</td><td class="ltr">${fmt(r1.summary.M_pct, 1)}%</td><td class="ltr">${fmt(r2.summary.M_pct, 1)}%</td></tr>
+              <tr><td>نسبة C:N</td><td class="ltr">${fmt(r1.summary.CN_mix, 1)}:1</td><td class="ltr">${fmt(r2.summary.CN_mix, 1)}:1</td></tr>
+              <tr><td>الكثافة الظاهرية</td><td class="ltr">${fmt(r1.summary.rho_mix, 1)} kg/m³</td><td class="ltr">${fmt(r2.summary.rho_mix, 1)} kg/m³</td></tr>
+              <tr><td>الحجم اليومي</td><td class="ltr">${fmt(r1.summary.V_mix, 2)} m³</td><td class="ltr">${fmt(r2.summary.V_mix, 2)} m³</td></tr>
+              <tr><td>المساحة الكلية</td><td class="ltr">${fmt(r1.summary.A_total, 1)} m²</td><td class="ltr">${fmt(r2.summary.A_total, 1)} m²</td></tr>
+              <tr><td>التدفق التصميمي</td><td class="ltr">${fmt(r1.summary.Q_design_h, 1)} m³/h</td><td class="ltr">${fmt(r2.summary.Q_design_h, 1)} m³/h</td></tr>
+            `;
+          }
+        } else {
+          $('comparePanel').style.display = 'none';
+        }
+      }
+
+      $('btnConfirmSaveRecipe').addEventListener('click', () => {
+        const name = ($('recipeNameInput').value || '').trim() || `خلطة مزرعة (${new Date().toLocaleDateString('ar-MA')})`;
+        const list = loadRecipes();
+        list.unshift({
+          id: 'rec_' + Date.now(),
+          name,
+          date: new Date().toISOString().slice(0, 10),
+          inputs: collectAllInputs(),
+          summary: { ...latestSnapshot }
+        });
+        saveRecipes(list);
+        $('recipeNameInput').value = '';
+        renderRecipesModal();
+        showToast(`تم حفظ «${name}» محلياً بنجاح`);
+      });
+
+      function buildWhatsAppText() {
+        const s = latestSnapshot;
+        const matCLine = s.matCName ? `\n• المادة C (${s.matCName}): ${fmt(s.wc, 0)} كغ` : '';
+        return [
+          '🌿 *ملخص تصميم خلطة ومنظومة التسميد الهوائي*',
+          '━━━━━━━━━━━━━━━━━━',
+          `• المادة A (${s.matAName}): ${fmt(s.wa, 0)} كغ`,
+          `• المادة B (${s.matBName}): ${fmt(s.wb, 0)} كغ` + matCLine,
+          `💧 الرطوبة: ${fmt(s.M_pct, 1)}% | ⚖️ نسبة C:N: ${fmt(s.CN_mix, 1)}:1`,
+          `📦 الكثافة: ${fmt(s.rho_mix, 1)} kg/m³ | الحجم: ${fmt(s.V_mix, 2)} m³`,
+          '━━━━━━━━━━━━━━━━━━',
+          `📐 طول المصفوفات: ${fmt(s.L_w, 2)} م | المساحة الكلية: ${fmt(s.A_total, 2)} م²`,
+          `🌧️ حوض الجريان (SCS-CN): ${fmt(s.V_runoff, 2)} م³ | الثبات: ${fmt(s.vsReduction, 2)}%`,
+          `💨 التدفق التصميمي: ${fmt(s.Q_design_h, 1)} m³/h | المنفاخ: ${fmt(s.P_blower_kW, 3)} kW (${s.N_holes} ثقباً)`,
+          '━━━━━━━━━━━━━━━━━━',
+          '_(تم الحساب عبر تطبيق حاسبة هندسة التسميد الهوائي — سر الفلاح | البصمة الزراعية)_'
+        ].join('\n');
+      }
+
+      function copyToClipboard(text) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).catch(() => fallbackCopy(text));
+        } else fallbackCopy(text);
+      }
+      function fallbackCopy(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); } catch (e) {}
+        document.body.removeChild(ta);
+      }
+
+      function shareWhatsApp() {
+        const text = buildWhatsAppText();
+        copyToClipboard(text);
+        try { window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank', 'noopener,noreferrer'); } catch (e) {}
+        showToast('تم نسخ ملخص الوصفة وفتح مشاركة واتساب ✓');
+      }
+      $('btnShareWhatsApp').addEventListener('click', shareWhatsApp);
+      $('btnShareWhatsApp2').addEventListener('click', shareWhatsApp);
+
+      function buildPrintSummary() {
+        const s = latestSnapshot;
+        const grid = $('printSummaryGrid');
+        if (!grid || !s.matAName) return;
+        const matCHtml = s.matCName ? `<div>• <strong>المادة C (${escapeHtml(s.matCName)}):</strong> <span class="ltr">${fmt(s.wc, 0)} kg</span></div>` : '';
+        grid.innerHTML = `
+          <div class="print-summary-box">
+            <h4>أولاً: مقادير الخلطة اليومية المعتمدة (637.0202)</h4>
+            <div>• <strong>المادة A (${escapeHtml(s.matAName)}):</strong> <span class="ltr">${fmt(s.wa, 0)} kg</span></div>
+            <div>• <strong>المادة B (${escapeHtml(s.matBName)}):</strong> <span class="ltr">${fmt(s.wb, 0)} kg</span></div>
+            ${matCHtml}
+            <div>• <strong>المجموع الرطب:</strong> <span class="ltr">${fmt(s.wTotal, 0)} kg</span> | <strong>الحجم:</strong> <span class="ltr">${fmt(s.V_mix, 2)} m³</span></div>
+            <div>• <strong>الرطوبة:</strong> <span class="ltr">${fmt(s.M_pct, 1)}%</span> | <strong>C:N:</strong> <span class="ltr">${fmt(s.CN_mix, 1)}:1</span> | <strong>الكثافة:</strong> <span class="ltr">${fmt(s.rho_mix, 1)} kg/m³</span></div>
+          </div>
+          <div class="print-summary-box">
+            <h4>ثانياً: أبعاد المنشأة والجريان والتهوية (637.0210 &amp; 637.0208)</h4>
+            <div>• <strong>المصفوفة (${escapeHtml(s.shapeLabel)}):</strong> عرض <span class="ltr">${fmt(s.wBase, 1)} m</span> × ارتفاع <span class="ltr">${fmt(s.hWin, 1)} m</span> | الطول: <span class="ltr">${fmt(s.L_w, 2)} m</span></div>
+            <div>• <strong>أرضية التسميد:</strong> <span class="ltr">${fmt(s.A_pad, 2)} m²</span> | <strong>الإنضاج:</strong> <span class="ltr">${fmt(s.A_curing, 2)} m²</span> | <strong>الكلية:</strong> <span class="ltr">${fmt(s.A_total, 2)} m²</span></div>
+            <div>• <strong>حوض الجريان (SCS-CN):</strong> <span class="ltr">${fmt(s.V_runoff, 2)} m³</span> | <strong>الثبات الحيوي:</strong> <span class="ltr">${fmt(s.vsReduction, 2)}%</span></div>
+            <div>• <strong>التدفق الحاكم:</strong> <span class="ltr">${fmt(s.Q_design_h, 1)} m³/h</span> | <strong>المنفاخ:</strong> <span class="ltr">${fmt(s.P_blower_kW, 3)} kW (${s.N_holes} ثقباً)</span></div>
+          </div>
+        `;
+      }
+
+      function triggerPrint() {
+        if ($('printDate')) $('printDate').textContent = new Date().toISOString().slice(0, 10);
+        buildPrintSummary();
+        window.print();
+      }
+      $('btnPrintReport').addEventListener('click', triggerPrint);
+      $('btnPrintReport2').addEventListener('click', triggerPrint);
+
+      function openModal(id) { $(id).classList.add('open'); }
+      function closeModal(id) { $(id).classList.remove('open'); }
+
+      $('btnOpenRecipes').addEventListener('click', () => { renderRecipesModal(); openModal('modalRecipes'); });
+      $('btnQuickSave').addEventListener('click', () => { renderRecipesModal(); openModal('modalRecipes'); $('recipeNameInput').focus(); });
+      $('btnOpenGuide').addEventListener('click', () => openModal('modalGuide'));
+
+      $('btnOrderBook').addEventListener('click', () => {
+        const msg = encodeURIComponent('السلام عليكم، أرغب في طلب النسخة الكاملة من كتاب «هندسة الذهب الأسود — الدليل الهندسي التطبيقي لصناعة الكومبوست (92 صفحة)» من مشروع سر الفلاح | البصمة الزراعية.');
+        const targetUrl = BOOK_STORE_URL.trim()
+          ? BOOK_STORE_URL.trim()
+          : `https://wa.me/${WHATSAPP_SELLER_PHONE.replace(/[^\d]/g, '')}?text=${msg}`;
+        try { window.open(targetUrl, '_blank', 'noopener,noreferrer'); } catch (e) {}
+        showToast('جاري فتح رابط طلب كتاب «هندسة الذهب الأسود»');
+      });
+
+      document.querySelectorAll('[data-close]').forEach((btn) => {
+        btn.addEventListener('click', () => closeModal(btn.dataset.close));
+      });
+      document.querySelectorAll('.modal-backdrop').forEach((bg) => {
+        bg.addEventListener('click', (e) => { if (e.target === bg) bg.classList.remove('open'); });
+      });
+
+      document.querySelectorAll('input[type="number"], select').forEach((el) => {
+        if (el.id !== 'vsHelperInput' && el.id !== 'presetA' && el.id !== 'presetB' && el.id !== 'presetC' && el.id !== 'rainUnit') {
+          el.addEventListener('input', recalculateAll);
+          el.addEventListener('change', recalculateAll);
+        }
+      });
+
+      updateSavedBadge(loadRecipes().length);
+      updateVsHelper();
+      recalculateAll();
+    })();
+  </script>
+</body>
+</html>
